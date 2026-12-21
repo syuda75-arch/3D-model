@@ -1,0 +1,3334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="showroom">
+  <title>AI 3D 모델 생성 및 PBR 커스터마이징 스튜디오</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Showroom style palette & tokens */
+      --background: #fbfbfd;
+      --surface-container-low: #f5f5f7;
+      --surface-container: #e8e8ed;
+      --surface-container-high: #dcdce1;
+
+      --on-surface: #1d1d1f;
+      --on-surface-variant: #6e6e73;
+
+      --outline: #d2d2d7;
+      --outline-variant: #e5e5ea;
+
+      --primary: #006bd6;
+      --on-primary: #ffffff;
+      --primary-container: #e8f1fd;
+      --on-primary-container: #0058b0;
+      --secondary: #bf4800;
+      --tertiary: #1d1d1f;
+      --error: #d70015;
+      --on-error: #ffffff;
+
+      --data-1: #006bd6;
+      --data-2: #bf4800;
+      --data-3: #248a3d;
+      --data-4: #8944ab;
+      --data-context: #aeaeb2;
+
+      /* Fonts (Noto Sans KR listed first for Korean legibility) */
+      --font-headline: 'Noto Sans KR', 'Inter Tight', sans-serif;
+      --font-body: 'Noto Sans KR', 'Inter', sans-serif;
+      --font-label: 'Noto Sans KR', 'Inter', sans-serif;
+      --font-numeric: 'Inter Tight', 'Inter', sans-serif;
+
+      --rounded: 9999px;
+      --rounded-md: 0.75rem;
+      --rounded-lg: 1.25rem;
+      --rounded-full: 9999px;
+
+      --headline-tracking: -0.02em;
+      --figure-tracking: -0.03em;
+      --tile-shadow-hover: 0 8px 28px rgb(0 0 0 / 0.08);
+      --swatch-ring: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+      --orb-shadow: inset 0 2px 5px rgb(255 255 255 / 0.55), inset 0 -3px 6px rgb(0 0 0 / 0.25);
+      --chevron: " \203A";
+
+      /* 3. Shared semantic, scale, spacing & motion tokens */
+      --positive: #248a3d;
+      --positive-container: #e9f6ec;
+      --warning: #b25000;
+      --focus: #006bd6;
+
+      /* Product Swatch Tokens */
+      --swatch-graphite: #2c2d30;
+      --swatch-ceramic: #f2f1ed;
+      --swatch-cobalt: #1d5bb8;
+      --swatch-terracotta: #b8563a;
+      --swatch-sage: #5c7a67;
+      --swatch-champagne: #cbb48a;
+      --swatch-burgundy: #6e2736;
+      --swatch-lavender: #7e77a8;
+      --custom-body-color: #2c2d30;
+
+      /* Trim Finish Tokens */
+      --trim-chrome: #d8dce2;
+      --trim-gold: #d2b278;
+      --trim-obsidian: #1f2024;
+      --trim-copper: #b97555;
+
+      /* 3D Studio Stage Tokens */
+      --stage-radial-inner: #ffffff;
+      --stage-radial-outer: #ececf1;
+
+      /* Type scale for Focused Tool */
+      --display-size: clamp(1.85rem, 1.4rem + 1.4vw, 2.5rem);
+      --headline-size: clamp(1.2rem, 1.05rem + 0.5vw, 1.45rem);
+      --subhead-size: clamp(1.02rem, 0.98rem + 0.25vw, 1.15rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.78rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.25rem;
+      --space-2xl: 3.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.55;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2.5px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-xl);
+      padding: var(--space-lg) var(--space-lg) var(--space-2xl);
+      max-width: 1320px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Centered Headline Stack (Showroom Treatment #1) */
+    .headline-stack {
+      text-align: center;
+      padding-block: var(--space-xl) var(--space-md);
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    .eyebrow {
+      display: inline-block;
+      color: var(--secondary);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0;
+      margin-bottom: var(--space-sm);
+    }
+    .headline-stack h1 {
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 700;
+      letter-spacing: 0;
+      line-height: 1.15;
+      margin: 0;
+      color: var(--on-surface);
+    }
+    .headline-stack .lede {
+      color: var(--on-surface-variant);
+      max-width: 56ch;
+      margin: var(--space-md) auto 0;
+      font-size: var(--subhead-size);
+      line-height: 1.6;
+    }
+
+    /* Main Workspace Layout */
+    .studio-workspace {
+      display: grid;
+      grid-template-columns: minmax(320px, 410px) minmax(0, 1fr);
+      gap: var(--space-md);
+      align-items: start;
+    }
+
+    .studio-sidebar,
+    .studio-stage-col {
+      display: grid;
+      gap: var(--space-md);
+      min-width: 0;
+    }
+
+    /* Borderless Rounded Tiles (Showroom Treatment #2) */
+    .tile {
+      background: var(--surface-container-low);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      border: 0;
+      transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+    }
+
+    .tile-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+      flex-wrap: wrap;
+    }
+    .tile-title {
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 700;
+      letter-spacing: 0;
+      line-height: 1.2;
+      margin: 0;
+      color: var(--on-surface);
+    }
+    .tile-subtitle {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin: var(--space-xs) 0 0;
+    }
+
+    /* Segmented Control */
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: var(--space-md);
+    }
+    .segmented-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--on-surface-variant);
+      font-weight: 500;
+      font-size: 0.875rem;
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-in-out), color var(--dur-micro) var(--ease-in-out);
+    }
+    .segmented-btn:hover {
+      color: var(--on-surface);
+    }
+    .segmented-btn.is-active {
+      background: var(--background);
+      color: var(--on-surface);
+      font-weight: 600;
+    }
+
+    /* Form Controls */
+    .field-group {
+      display: grid;
+      gap: var(--space-xs);
+      margin-bottom: var(--space-md);
+    }
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface);
+      letter-spacing: 0;
+    }
+    .field-hint {
+      font-size: var(--label-size);
+      font-weight: 400;
+      color: var(--on-surface-variant);
+    }
+    .text-input,
+    .textarea-input,
+    .select-input {
+      width: 100%;
+      background: var(--background);
+      border: 1px solid var(--outline);
+      border-radius: var(--rounded-md);
+      padding: 0.7rem 0.9rem;
+      color: var(--on-surface);
+      line-height: 1.5;
+      transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .text-input,
+    .select-input {
+      min-height: 44px;
+      border-radius: var(--rounded);
+      padding-inline: 1rem;
+    }
+    .select-input {
+      padding-right: 2.25rem;
+      cursor: pointer;
+    }
+    .textarea-input {
+      min-height: 92px;
+      resize: vertical;
+    }
+    .text-input:focus,
+    .textarea-input:focus,
+    .select-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-container);
+    }
+
+    /* Quick Prompt Chips */
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      margin-top: var(--space-xs);
+    }
+    .chip-btn {
+      appearance: none;
+      border: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      border-radius: var(--rounded);
+      padding: 0.45rem 0.85rem;
+      min-height: 36px;
+      font-size: var(--label-size);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    }
+    .chip-btn:hover {
+      background: var(--surface-container);
+    }
+    .chip-btn.is-active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-weight: 600;
+    }
+
+    /* Image Upload Dropzone & Sample Photos */
+    .upload-dropzone {
+      position: relative;
+      background: var(--background);
+      border: 1.5px dashed var(--outline);
+      border-radius: var(--rounded-md);
+      padding: var(--space-md);
+      text-align: center;
+      cursor: pointer;
+      transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+    .upload-dropzone:hover,
+    .upload-dropzone.is-dragover {
+      border-color: var(--primary);
+      background: var(--primary-container);
+    }
+    .upload-dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+    .upload-preview-wrap {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr);
+      gap: var(--space-md);
+      align-items: center;
+      text-align: left;
+    }
+    .upload-thumb {
+      width: 76px;
+      height: 76px;
+      border-radius: var(--rounded-md);
+      background: var(--surface-container-low);
+      object-fit: cover;
+      display: block;
+    }
+    .sample-photo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin-top: var(--space-sm);
+    }
+    .sample-photo-btn {
+      appearance: none;
+      border: 0;
+      background: var(--background);
+      border-radius: var(--rounded-md);
+      padding: var(--space-xs);
+      cursor: pointer;
+      display: grid;
+      gap: var(--space-xs);
+      text-align: center;
+      transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+    .sample-photo-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--tile-shadow-hover);
+    }
+    .sample-photo-btn.is-active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .sample-photo-btn canvas {
+      width: 100%;
+      height: 60px;
+      border-radius: var(--space-sm);
+      display: block;
+    }
+    .sample-photo-btn span {
+      font-size: var(--label-size);
+      font-weight: 500;
+    }
+
+    /* Buttons (Showroom Treatment #3) */
+    .action-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+    .btn-primary {
+      appearance: none;
+      border: 0;
+      background: var(--primary);
+      color: var(--on-primary);
+      border-radius: var(--rounded);
+      font-weight: 600;
+      font-size: 0.9375rem;
+      min-height: 44px;
+      padding: 0.65rem 1.35rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      flex: 1 1 auto;
+      transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--on-primary-container);
+    }
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 0;
+      background: var(--surface-container);
+      color: var(--on-surface);
+      border-radius: var(--rounded);
+      font-weight: 500;
+      font-size: 0.875rem;
+      min-height: 44px;
+      padding: 0.6rem 1.15rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-container-high);
+    }
+    .btn-secondary[data-armed="true"] {
+      background: var(--error);
+      color: var(--on-error);
+    }
+
+    .link-more {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--primary);
+      font-weight: 500;
+      font-size: 0.875rem;
+      padding: var(--space-xs) var(--space-sm);
+      min-height: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+    }
+    .link-more::after { content: var(--chevron); }
+    .link-more:hover { text-decoration: underline; }
+
+    /* Generation Progress Banner */
+    .gen-status {
+      margin-top: var(--space-md);
+      background: var(--background);
+      border-radius: var(--rounded-md);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .gen-status-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--label-size);
+      font-weight: 600;
+    }
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      border-radius: var(--rounded);
+      transition: width var(--dur-short) var(--ease-out);
+    }
+
+    /* 3D Viewport Tile */
+    .viewport-tile {
+      padding: var(--space-lg);
+    }
+    .viewport-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      margin-bottom: var(--space-md);
+      flex-wrap: wrap;
+    }
+    .viewport-meta {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+    .engine-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-radius: var(--rounded);
+      padding: 0.3rem 0.75rem;
+      font-size: var(--label-size);
+      font-weight: 600;
+    }
+    .camera-controls {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      flex-wrap: wrap;
+    }
+    .cam-btn {
+      appearance: none;
+      border: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      border-radius: var(--rounded);
+      min-height: 36px;
+      padding: 0.35rem 0.75rem;
+      font-size: var(--label-size);
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .cam-btn:hover { background: var(--surface-container); }
+    .cam-btn.is-active {
+      background: var(--tertiary);
+      color: var(--background);
+    }
+
+    .viewport-canvas-wrap {
+      position: relative;
+      width: 100%;
+      min-height: 460px;
+      height: clamp(440px, 52vh, 560px);
+      border-radius: var(--rounded-md);
+      background: radial-gradient(circle at 50% 42%, var(--stage-radial-inner) 0%, var(--stage-radial-outer) 100%);
+      overflow: hidden;
+      touch-action: none;
+      cursor: grab;
+    }
+    .viewport-canvas-wrap:active { cursor: grabbing; }
+    .viewport-canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .viewport-overlay-hint {
+      position: absolute;
+      left: var(--space-md);
+      bottom: var(--space-md);
+      background: var(--background);
+      color: var(--on-surface-variant);
+      border-radius: var(--rounded);
+      padding: 0.35rem 0.85rem;
+      font-size: var(--label-size);
+      font-weight: 500;
+      pointer-events: none;
+      opacity: 0.92;
+    }
+    .viewport-gen-overlay {
+      position: absolute;
+      inset: 0;
+      background: color-mix(in srgb, var(--surface-container-low) 78%, transparent);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur-short) var(--ease-out);
+    }
+    .viewport-gen-overlay.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .spinner-ring {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--rounded-full);
+      border: 3px solid var(--surface-container-high);
+      border-top-color: var(--primary);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .viewport-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+      flex-wrap: wrap;
+    }
+    .variant-strip,
+    .lighting-strip {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      flex-wrap: wrap;
+    }
+    .strip-label {
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface-variant);
+      margin-right: var(--space-xs);
+    }
+
+    /* PBR Material & Color Customization Tile */
+    .pbr-grid {
+      display: grid;
+      gap: var(--space-lg);
+    }
+    .material-preset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+      gap: var(--space-sm);
+    }
+    .mat-preset-btn {
+      appearance: none;
+      border: 0;
+      background: var(--background);
+      border-radius: var(--rounded-md);
+      padding: var(--space-sm) var(--space-md);
+      min-height: 54px;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+    .mat-preset-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--tile-shadow-hover);
+    }
+    .mat-preset-btn.is-active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .mat-orb {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--rounded-full);
+      flex-shrink: 0;
+      box-shadow: var(--orb-shadow);
+    }
+    .mat-orb-polymer { background: var(--swatch-graphite); }
+    .mat-orb-metal { background: linear-gradient(135deg, var(--trim-chrome), var(--on-surface-variant)); }
+    .mat-orb-ceramic { background: radial-gradient(circle at 32% 28%, var(--background), var(--surface-container-high)); }
+    .mat-orb-titanium { background: linear-gradient(135deg, var(--swatch-cobalt), var(--swatch-graphite)); }
+    .mat-orb-silicone { background: var(--swatch-terracotta); }
+    .mat-orb-glass { background: linear-gradient(135deg, var(--primary-container), var(--surface-container)); }
+
+    .mat-preset-name {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+    .mat-preset-desc {
+      display: block;
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      line-height: 1.25;
+    }
+
+    /* Color Swatches & Custom Picker */
+    .color-controls-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+      margin-top: var(--space-xs);
+    }
+    .swatch-btn {
+      appearance: none;
+      border: 0;
+      width: 36px;
+      height: 36px;
+      border-radius: var(--rounded-full);
+      cursor: pointer;
+      position: relative;
+      box-shadow: var(--swatch-ring);
+      transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .swatch-btn:hover { transform: scale(1.08); }
+    .swatch-btn.is-active {
+      box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--primary);
+    }
+    .swatch-btn[data-swatch="graphite"] { background-color: var(--swatch-graphite); }
+    .swatch-btn[data-swatch="ceramic"] { background-color: var(--swatch-ceramic); }
+    .swatch-btn[data-swatch="cobalt"] { background-color: var(--swatch-cobalt); }
+    .swatch-btn[data-swatch="terracotta"] { background-color: var(--swatch-terracotta); }
+    .swatch-btn[data-swatch="sage"] { background-color: var(--swatch-sage); }
+    .swatch-btn[data-swatch="champagne"] { background-color: var(--swatch-champagne); }
+    .swatch-btn[data-swatch="burgundy"] { background-color: var(--swatch-burgundy); }
+    .swatch-btn[data-swatch="lavender"] { background-color: var(--swatch-lavender); }
+
+    .custom-color-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      background: var(--background);
+      border-radius: var(--rounded);
+      padding: 4px 10px 4px 6px;
+      min-height: 36px;
+      font-size: var(--label-size);
+      font-weight: 500;
+    }
+    .custom-color-input {
+      appearance: none;
+      -webkit-appearance: none;
+      border: 0;
+      background: transparent;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      cursor: pointer;
+      border-radius: var(--rounded-full);
+    }
+    .custom-color-input::-webkit-color-swatch-wrapper { padding: 0; }
+    .custom-color-input::-webkit-color-swatch {
+      border: 1px solid var(--outline);
+      border-radius: var(--rounded-full);
+    }
+
+    /* Sliders + Numeric Sync */
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .slider-card {
+      background: var(--background);
+      border-radius: var(--rounded-md);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .slider-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .slider-head label {
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+    .slider-num {
+      width: 68px;
+      text-align: right;
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline);
+      border-radius: var(--rounded);
+      padding: 0.25rem 0.5rem;
+      font-family: var(--font-numeric);
+      font-variant-numeric: tabular-nums;
+      font-size: var(--label-size);
+      font-weight: 600;
+    }
+    .range-input {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+      height: 24px;
+    }
+
+    /* Export Tile */
+    .export-specs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .spec-box {
+      background: var(--background);
+      border-radius: var(--rounded-md);
+      padding: var(--space-sm) var(--space-md);
+    }
+    .spec-label {
+      display: block;
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .spec-val {
+      font-family: var(--font-numeric);
+      font-weight: 700;
+      font-size: 1.05rem;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--figure-tracking);
+    }
+    .export-feedback {
+      margin-top: var(--space-md);
+      background: var(--positive-container);
+      color: var(--positive);
+      border-radius: var(--rounded-md);
+      padding: var(--space-sm) var(--space-md);
+      font-size: var(--label-size);
+      font-weight: 600;
+      display: none;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .export-feedback.is-visible { display: flex; }
+
+    /* Recent History Section */
+    .section-block {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .section-heading-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-md);
+      flex-wrap: wrap;
+    }
+    .section-heading-row h2 {
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 700;
+      margin: 0;
+    }
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .history-card {
+      background: var(--surface-container-low);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      border: 0;
+      text-align: left;
+      cursor: pointer;
+      display: grid;
+      gap: var(--space-xs);
+      transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+    }
+    .history-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--tile-shadow-hover);
+    }
+    .history-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .history-swatch-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: var(--rounded-full);
+      flex-shrink: 0;
+      box-shadow: var(--swatch-ring);
+    }
+    .history-prompt {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--on-surface);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .history-meta {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Reference Benchmark Table (Showroom Table Style) */
+    .table-tile {
+      overflow-x: auto;
+    }
+    .showroom-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+    .showroom-table th {
+      font-weight: 500;
+      color: var(--on-surface-variant);
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+      white-space: nowrap;
+    }
+    .showroom-table td {
+      padding: var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+      vertical-align: top;
+    }
+    .showroom-table tr:last-child td { border-bottom: 0; }
+    .tabular-num {
+      font-family: var(--font-numeric);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .source-footer {
+      text-align: center;
+      color: var(--on-surface-variant);
+      font-size: var(--label-size);
+      padding-top: var(--space-md);
+    }
+
+    .is-hidden { display: none !important; }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 980px) {
+      .studio-workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md);
+        gap: var(--space-lg);
+      }
+      .tile { padding: var(--space-md); }
+      .viewport-canvas-wrap { min-height: 360px; height: 380px; }
+      .export-specs { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+    <!-- Header Stack -->
+    <header class="headline-stack">
+      <span class="eyebrow">AI 3D 스튜디오 · 생성형 모델 워크벤치</span>
+      <h1>텍스트와 사진으로 완성하는 3D 제품 스튜디오</h1>
+      <p class="lede">
+        프롬프트나 제품 사진 한 장으로 입체 3D 모델을 즉시 생성하고, 실시간 PBR 재질과 컬러를 조합해 표준 GLB · OBJ 파일로 내보내세요.
+      </p>
+    </header>
+
+    <!-- Main Focused Tool Workspace -->
+    <section class="studio-workspace" aria-label="3D 생성 및 커스터마이징 작업 공간">
+      <!-- Left Control Column -->
+      <div class="studio-sidebar">
+        <!-- Tile 1: Prompt & Image 3D Generation -->
+        <section class="tile" aria-labelledby="gen-tile-title">
+          <div class="tile-header">
+            <div>
+              <h2 class="tile-title" id="gen-tile-title">3D 모델 생성</h2>
+              <p class="tile-subtitle">텍스트 또는 이미지 입력으로 20~30초대 고속 생성</p>
+            </div>
+          </div>
+
+          <!-- Input Mode Switch -->
+          <div class="segmented" role="tablist" aria-label="생성 방식 선택">
+            <button type="button" class="segmented-btn is-active" id="tab-text-mode" role="tab" aria-selected="true" onclick="setInputMode('text')">
+              <i data-lucide="sparkles" aria-hidden="true" width="16" height="16"></i>
+              <span>텍스트 → 3D</span>
+            </button>
+            <button type="button" class="segmented-btn" id="tab-image-mode" role="tab" aria-selected="false" onclick="setInputMode('image')">
+              <i data-lucide="image" aria-hidden="true" width="16" height="16"></i>
+              <span>이미지 → 3D</span>
+            </button>
+          </div>
+
+          <!-- Text-to-3D Panel -->
+          <div id="panel-text-mode">
+            <div class="field-group">
+              <label class="field-label" for="prompt-input">
+                <span>프롬프트 설명</span>
+                <span class="field-hint">형태·재질·분위기 입력</span>
+              </label>
+              <textarea id="prompt-input" class="textarea-input" rows="3">매트 블랙과 브러시드 알루미늄 마감의 미니멀 무선 오버이어 헤드폰, 스튜디오 제품 디자인</textarea>
+              <div class="chip-row" aria-label="추천 제품 프롬프트">
+                <button type="button" class="chip-btn is-active" data-preset="headphones" onclick="applyPromptPreset('headphones')">무선 헤드폰</button>
+                <button type="button" class="chip-btn" data-preset="vase" onclick="applyPromptPreset('vase')">세라믹 화병</button>
+                <button type="button" class="chip-btn" data-preset="lamp" onclick="applyPromptPreset('lamp')">데스크 램프</button>
+                <button type="button" class="chip-btn" data-preset="bottle" onclick="applyPromptPreset('bottle')">향수 보틀</button>
+                <button type="button" class="chip-btn" data-preset="speaker" onclick="applyPromptPreset('speaker')">스마트 스피커</button>
+                <button type="button" class="chip-btn" data-preset="mouse" onclick="applyPromptPreset('mouse')">무선 마우스</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Image-to-3D Panel -->
+          <div id="panel-image-mode" class="is-hidden">
+            <div class="field-group">
+              <label class="field-label" for="image-upload-input">
+                <span>제품 사진 업로드</span>
+                <span class="field-hint">PNG · JPG · WebP</span>
+              </label>
+              <div class="upload-dropzone" id="upload-dropzone">
+                <input type="file" id="image-upload-input" accept="image/*" onchange="handleImageUpload(this)">
+                <div id="upload-empty-state">
+                  <i data-lucide="upload-cloud" aria-hidden="true" width="24" height="24"></i>
+                  <p style="margin: var(--space-xs) 0 0; font-weight: 600; font-size: 0.9rem;">클릭하거나 사진을 끌어다 놓으세요</p>
+                  <p style="margin: 0; font-size: var(--label-size); color: var(--on-surface-variant);">이미지에서 실루엣과 주조색을 자동 추출합니다</p>
+                </div>
+                <div id="upload-preview-state" class="upload-preview-wrap is-hidden">
+                  <img id="uploaded-img-preview" class="upload-thumb" src="" alt="업로드된 제품 참조 사진">
+                  <div>
+                    <div id="uploaded-img-name" style="font-weight: 600; font-size: 0.875rem;">제품 참조 이미지</div>
+                    <div id="uploaded-img-analysis" style="font-size: var(--label-size); color: var(--on-surface-variant); margin-top: var(--space-xs);">주조색 및 형태 비율 분석 완료</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">샘플 제품 사진으로 바로 테스트</span>
+              <div class="sample-photo-grid">
+                <button type="button" class="sample-photo-btn" data-sample="vase" onclick="selectSampleImage('vase')">
+                  <canvas id="sample-canvas-vase" width="120" height="80" aria-hidden="true"></canvas>
+                  <span>세라믹 화병</span>
+                </button>
+                <button type="button" class="sample-photo-btn" data-sample="headphones" onclick="selectSampleImage('headphones')">
+                  <canvas id="sample-canvas-headphones" width="120" height="80" aria-hidden="true"></canvas>
+                  <span>오버이어 헤드폰</span>
+                </button>
+                <button type="button" class="sample-photo-btn" data-sample="bottle" onclick="selectSampleImage('bottle')">
+                  <canvas id="sample-canvas-bottle" width="120" height="80" aria-hidden="true"></canvas>
+                  <span>향수 보틀</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Engine Selector -->
+          <div class="field-group">
+            <label class="field-label" for="engine-select">
+              <span>AI 3D 생성 엔진</span>
+              <span class="field-hint" id="engine-speed-hint">약 20초 · 4종 초안</span>
+            </label>
+            <select id="engine-select" class="select-input" onchange="onEngineChange(this.value)">
+              <option value="tripo">Tripo 3.1 — 초고속 렌더링 · 8K 텍스처</option>
+              <option value="meshy">Meshy 7.1 — PBR 재질 · 텍스처 편집 최적화</option>
+              <option value="rodin">Rodin Gen-2.5 — 고해상도 멀티뷰 정밀 형상</option>
+              <option value="hunyuan">Hunyuan3D 2.1 — 고정밀 제품 프로토타입</option>
+            </select>
+          </div>
+
+          <!-- Generate & Reset Actions -->
+          <div class="action-row">
+            <button type="button" class="btn-primary" id="generate-btn" onclick="triggerGeneration()">
+              <i data-lucide="wand-2" aria-hidden="true" width="17" height="17"></i>
+              <span>3D 모델 생성하기</span>
+            </button>
+            <button type="button" class="btn-secondary" id="reset-studio-btn" onclick="handleStudioReset(this)">
+              <span>초기화</span>
+            </button>
+          </div>
+
+          <!-- Generation Status Banner -->
+          <div class="gen-status" id="gen-status-box" aria-live="polite">
+            <div class="gen-status-head">
+              <span id="gen-status-label">스튜디오 준비 완료</span>
+              <span id="gen-status-pct" class="tabular-num">100%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="gen-progress-fill" style="width: 100%;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tile 2: Standard File Exports (GLB / OBJ) -->
+        <section class="tile" aria-labelledby="export-tile-title">
+          <div class="tile-header">
+            <div>
+              <h2 class="tile-title" id="export-tile-title">표준 3D 파일 내보내기</h2>
+              <p class="tile-subtitle">커스터마이징된 재질과 컬러를 포함해 즉시 다운로드</p>
+            </div>
+          </div>
+
+          <div class="export-specs">
+            <div class="spec-box">
+              <span class="spec-label">활성 모델 파츠</span>
+              <span class="spec-val" id="export-part-count">7 파츠</span>
+            </div>
+            <div class="spec-box">
+              <span class="spec-label">포함 데이터</span>
+              <span class="spec-val" id="export-data-summary">PBR · 법선 · UV</span>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="export-filename">
+              <span>내보내기 파일 이름</span>
+              <span class="field-hint">확장자 자동 부여</span>
+            </label>
+            <input type="text" id="export-filename" class="text-input" value="studio-headphones" oninput="onExportNameInput(this.value)">
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="export-scale">
+              <span>내보내기 스케일 단위</span>
+            </label>
+            <select id="export-scale" class="select-input">
+              <option value="1">1.0x 표준 미터 (m) — 웹 · GLB 표준</option>
+              <option value="100">100x 센티미터 (cm) — 제품 CAD 기준</option>
+              <option value="0.1">0.1x 콤팩트 스케일 — 씬 배치용</option>
+            </select>
+          </div>
+
+          <div class="action-row">
+            <button type="button" class="btn-primary" id="btn-export-glb" onclick="exportModel('glb')">
+              <i data-lucide="download" aria-hidden="true" width="16" height="16"></i>
+              <span>GLB 내보내기</span>
+            </button>
+            <button type="button" class="btn-secondary" id="btn-export-obj" onclick="exportModel('obj')">
+              <i data-lucide="file-output" aria-hidden="true" width="16" height="16"></i>
+              <span>OBJ 내보내기</span>
+            </button>
+          </div>
+
+          <div class="export-feedback" id="export-feedback" role="status" aria-live="polite">
+            <i data-lucide="check-circle-2" aria-hidden="true" width="18" height="18"></i>
+            <span id="export-feedback-text">내보내기가 완료되었습니다.</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Stage & PBR Column -->
+      <div class="studio-stage-col">
+        <!-- Tile 3: Interactive 3D Preview Stage -->
+        <section class="tile viewport-tile" aria-labelledby="viewport-title">
+          <div class="viewport-toolbar">
+            <div class="viewport-meta">
+              <h2 class="tile-title" id="viewport-title">스튜디오 무선 헤드폰</h2>
+              <span class="engine-pill" id="viewport-engine-pill">Tripo 3.1 · 초안 A</span>
+            </div>
+            <div class="camera-controls" role="group" aria-label="카메라 시점 제어">
+              <button type="button" class="cam-btn" onclick="setCameraView('threeQuarter')">3/4 뷰</button>
+              <button type="button" class="cam-btn" onclick="setCameraView('front')">정면</button>
+              <button type="button" class="cam-btn" onclick="setCameraView('side')">측면</button>
+              <button type="button" class="cam-btn" onclick="setCameraView('top')">상단</button>
+              <button type="button" class="cam-btn is-active" id="btn-auto-rotate" aria-pressed="true" onclick="toggleAutoRotate()">
+                <i data-lucide="rotate-cw" aria-hidden="true" width="14" height="14"></i>
+                <span>자동 회전</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="viewport-canvas-wrap" id="viewport-container">
+            <div class="viewport-overlay-hint">드래그: 360° 회전 · 스크롤: 확대/축소 · 우클릭 드래그: 이동</div>
+            <div class="viewport-gen-overlay" id="viewport-gen-overlay">
+              <div class="spinner-ring" aria-hidden="true"></div>
+              <div id="viewport-gen-msg" style="font-weight: 600;">3D 모델 형상 생성 중…</div>
+            </div>
+          </div>
+
+          <div class="viewport-footer">
+            <div class="variant-strip" role="group" aria-label="생성 초안 변형 선택">
+              <span class="strip-label">프리뷰 초안</span>
+              <button type="button" class="chip-btn is-active" data-variant="0" onclick="selectVariant(0)">초안 A</button>
+              <button type="button" class="chip-btn" data-variant="1" onclick="selectVariant(1)">초안 B (슬림)</button>
+              <button type="button" class="chip-btn" data-variant="2" onclick="selectVariant(2)">초안 C (와이드)</button>
+              <button type="button" class="chip-btn" data-variant="3" onclick="selectVariant(3)">초안 D (볼드)</button>
+            </div>
+            <div class="lighting-strip" role="group" aria-label="스튜디오 조명 프리셋">
+              <span class="strip-label">스튜디오 조명</span>
+              <button type="button" class="chip-btn is-active" data-light="studio" onclick="setLightingPreset('studio')">소프트 스튜디오</button>
+              <button type="button" class="chip-btn" data-light="daylight" onclick="setLightingPreset('daylight')">데이라이트</button>
+              <button type="button" class="chip-btn" data-light="rim" onclick="setLightingPreset('rim')">드라마틱 림</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tile 4: Live PBR Material & Color Customization -->
+        <section class="tile" aria-labelledby="pbr-tile-title">
+          <div class="tile-header">
+            <div>
+              <h2 class="tile-title" id="pbr-tile-title">실시간 PBR 재질 및 컬러 스튜디오</h2>
+              <p class="tile-subtitle">물리 기반(PBR) 표면 물성과 메인·포인트 컬러를 실시간으로 조합하세요</p>
+            </div>
+          </div>
+
+          <div class="pbr-grid">
+            <!-- Material Presets -->
+            <div>
+              <span class="field-label" style="margin-bottom: var(--space-sm);">PBR 재질 프리셋</span>
+              <div class="material-preset-grid" role="group" aria-label="PBR 재질 프리셋">
+                <button type="button" class="mat-preset-btn is-active" data-mat="polymer" onclick="applyMaterialPreset('polymer')">
+                  <span class="mat-orb mat-orb-polymer" aria-hidden="true"></span>
+                  <span>
+                    <span class="mat-preset-name">무광 매트 폴리머</span>
+                    <span class="mat-preset-desc">소프트 새틴 마감</span>
+                  </span>
+                </button>
+                <button type="button" class="mat-preset-btn" data-mat="metal" onclick="applyMaterialPreset('metal')">
+                  <span class="mat-orb mat-orb-metal" aria-hidden="true"></span>
+                  <span>
+                    <span class="mat-preset-name">브러시드 알루미늄</span>
+                    <span class="mat-preset-desc">고금속성 반사</span>
+                  </span>
+                </button>
+                <button type="button" class="mat-preset-btn" data-mat="ceramic" onclick="applyMaterialPreset('ceramic')">
+                  <span class="mat-orb mat-orb-ceramic" aria-hidden="true"></span>
+                  <span>
+                    <span class="mat-preset-name">유광 세라믹</span>
+                    <span class="mat-preset-desc">고광택 글레이즈</span>
+                  </span>
+                </button>
+                <button type="button" class="mat-preset-btn" data-mat="titanium" onclick="applyMaterialPreset('titanium')">
+                  <span class="mat-orb mat-orb-titanium" aria-hidden="true"></span>
+                  <span>
+                    <span class="mat-preset-name">아노다이징 티타늄</span>
+                    <span class="mat-preset-desc">정밀 메탈릭 톤</span>
+                  </span>
+                </button>
+                <button type="button" class="mat-preset-btn" data-mat="silicone" onclick="applyMaterialPreset('silicone')">
+                  <span class="mat-orb mat-orb-silicone" aria-hidden="true"></span>
+                  <span>
+                    <span class="mat-preset-name">소프트 실리콘</span>
+                    <span class="mat-preset-desc">무반사 매트 터치</span>
+                  </span>
+                </button>
+                <button type="button" class="mat-preset-btn" data-mat="glass" onclick="applyMaterialPreset('glass')">
+                  <span class="mat-orb mat-orb-glass" aria-hidden="true"></span>
+                  <span>
+                    <span class="mat-preset-name">프로스트 아크릴</span>
+                    <span class="mat-preset-desc">반투명 글래스</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Color Swatches & Trim Finish -->
+            <div class="color-controls-row">
+              <div>
+                <div class="field-label">
+                  <span>메인 바디 컬러</span>
+                  <span class="field-hint tabular-num" id="active-color-hex">#2C2D30</span>
+                </div>
+                <div class="swatch-row" role="group" aria-label="메인 바디 컬러 스와치">
+                  <button type="button" class="swatch-btn is-active" data-swatch="graphite" aria-label="미드나잇 그래파이트" onclick="selectBodySwatch('graphite', '#2c2d30')"></button>
+                  <button type="button" class="swatch-btn" data-swatch="ceramic" aria-label="스노우 세라믹" onclick="selectBodySwatch('ceramic', '#f2f1ed')"></button>
+                  <button type="button" class="swatch-btn" data-swatch="cobalt" aria-label="코발트 블루" onclick="selectBodySwatch('cobalt', '#1d5bb8')"></button>
+                  <button type="button" class="swatch-btn" data-swatch="terracotta" aria-label="번트 테라코타" onclick="selectBodySwatch('terracotta', '#b8563a')"></button>
+                  <button type="button" class="swatch-btn" data-swatch="sage" aria-label="세이지 그린" onclick="selectBodySwatch('sage', '#5c7a67')"></button>
+                  <button type="button" class="swatch-btn" data-swatch="champagne" aria-label="샴페인 골드" onclick="selectBodySwatch('champagne', '#cbb48a')"></button>
+                  <button type="button" class="swatch-btn" data-swatch="burgundy" aria-label="딥 버건디" onclick="selectBodySwatch('burgundy', '#6e2736')"></button>
+                  <button type="button" class="swatch-btn" data-swatch="lavender" aria-label="스튜디오 라벤더" onclick="selectBodySwatch('lavender', '#7e77a8')"></button>
+                  <label class="custom-color-pill" for="custom-color-picker">
+                    <input type="color" id="custom-color-picker" class="custom-color-input" value="#2c2d30" oninput="onCustomColorInput(this.value)">
+                    <span>직접 선택</span>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <span class="field-label">포인트 파츠 마감 (트림 · 링 · 스탠드)</span>
+                <div class="chip-row" style="margin-top: var(--space-sm);" role="group" aria-label="포인트 파츠 마감 선택">
+                  <button type="button" class="chip-btn is-active" data-trim="chrome" onclick="selectTrimFinish('chrome')">크롬 실버</button>
+                  <button type="button" class="chip-btn" data-trim="gold" onclick="selectTrimFinish('gold')">샴페인 골드</button>
+                  <button type="button" class="chip-btn" data-trim="obsidian" onclick="selectTrimFinish('obsidian')">매트 블랙</button>
+                  <button type="button" class="chip-btn" data-trim="copper" onclick="selectTrimFinish('copper')">브러시드 코퍼</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live PBR Sliders -->
+            <div class="sliders-grid">
+              <div class="slider-card">
+                <div class="slider-head">
+                  <label for="slider-roughness">거칠기 (Roughness)</label>
+                  <input type="number" id="num-roughness" class="slider-num" min="0" max="1" step="0.01" value="0.68" aria-label="거칠기 숫자 입력" oninput="syncPbrFromNumber('roughness', this.value)">
+                </div>
+                <input type="range" id="slider-roughness" class="range-input" min="0" max="1" step="0.01" value="0.68" oninput="syncPbrFromSlider('roughness', this.value)">
+              </div>
+
+              <div class="slider-card">
+                <div class="slider-head">
+                  <label for="slider-metalness">금속성 (Metalness)</label>
+                  <input type="number" id="num-metalness" class="slider-num" min="0" max="1" step="0.01" value="0.08" aria-label="금속성 숫자 입력" oninput="syncPbrFromNumber('metalness', this.value)">
+                </div>
+                <input type="range" id="slider-metalness" class="range-input" min="0" max="1" step="0.01" value="0.08" oninput="syncPbrFromSlider('metalness', this.value)">
+              </div>
+
+              <div class="slider-card">
+                <div class="slider-head">
+                  <label for="slider-clearcoat">클리어코트 광택</label>
+                  <input type="number" id="num-clearcoat" class="slider-num" min="0" max="1" step="0.01" value="0.10" aria-label="클리어코트 숫자 입력" oninput="syncPbrFromNumber('clearcoat', this.value)">
+                </div>
+                <input type="range" id="slider-clearcoat" class="range-input" min="0" max="1" step="0.01" value="0.10" oninput="syncPbrFromSlider('clearcoat', this.value)">
+              </div>
+
+              <div class="slider-card">
+                <div class="slider-head">
+                  <label for="slider-bump">표면 미세 질감</label>
+                  <input type="number" id="num-bump" class="slider-num" min="0" max="1" step="0.01" value="0.22" aria-label="표면 미세 질감 숫자 입력" oninput="syncPbrFromNumber('bump', this.value)">
+                </div>
+                <input type="range" id="slider-bump" class="range-input" min="0" max="1" step="0.01" value="0.22" oninput="syncPbrFromSlider('bump', this.value)">
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Saved Session History -->
+    <section class="section-block" aria-labelledby="history-heading">
+      <div class="section-heading-row">
+        <div>
+          <h2 id="history-heading">최근 생성 라이브러리</h2>
+          <p class="tile-subtitle">생성한 에셋을 선택해 이전 재질·컬러 구성을 즉시 불러올 수 있습니다</p>
+        </div>
+        <button type="button" class="link-more" onclick="saveCurrentToHistory()">현재 커스텀 보관함에 저장</button>
+      </div>
+      <div class="history-grid" id="history-grid"></div>
+    </section>
+
+    <!-- Grounded Engine Comparison Reference -->
+    <section class="section-block" aria-labelledby="benchmark-heading">
+      <div class="section-heading-row">
+        <div>
+          <h2 id="benchmark-heading">지원 AI 3D 생성 엔진 비교</h2>
+          <p class="tile-subtitle">최신 Text-to-3D · Image-to-3D 플랫폼 리서치 기반 스튜디오 엔진 사양</p>
+        </div>
+      </div>
+      <div class="tile table-tile">
+        <table class="showroom-table">
+          <thead>
+            <tr>
+              <th>생성 엔진</th>
+              <th>평균 생성 속도</th>
+              <th>핵심 3D 생성 강점</th>
+              <th>표준 출력 포맷</th>
+              <th>적합한 워크플로우</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Tripo 3.1</strong></td>
+              <td class="tabular-num">20초 내외 (초고속)</td>
+              <td>초단위 프롬프트 렌더링, 4가지 프리뷰 초안, 8K 고해상도 텍스처링</td>
+              <td>GLB, OBJ, FBX</td>
+              <td>빠른 콘셉트 시안 비교 및 제품 프로토타이핑</td>
+            </tr>
+            <tr>
+              <td><strong>Meshy 7.1</strong></td>
+              <td class="tabular-num">20~30초</td>
+              <td>내장 텍스처 편집기, PBR 재질 자동 생성, 웹 3D 뷰어 임베드</td>
+              <td>GLB, OBJ, FBX, STL</td>
+              <td>이커머스 3D 제품 시각화 및 상업적 배너</td>
+            </tr>
+            <tr>
+              <td><strong>Rodin Gen-2.5</strong></td>
+              <td class="tabular-num">25~30초</td>
+              <td>고해상도 멀티뷰 이미지 기반 정교한 기하학적 디테일 복원</td>
+              <td>GLB, OBJ, FBX</td>
+              <td>정밀 소품 및 멀티앵글 사진 기반 3D 변환</td>
+            </tr>
+            <tr>
+              <td><strong>Hunyuan3D 2.1</strong></td>
+              <td class="tabular-num">25~30초</td>
+              <td>높은 기하학적 정밀도와 균일한 표면 곡률 생성</td>
+              <td>GLB, OBJ</td>
+              <td>산업 디자인 쇼케이스 및 커스텀 굿즈 시각화</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="source-footer">
+        참고 자료: Research report: Text-to-3D AI Generators (2026-12-07) — Tripo AI, Meshy, Hyper3D Rodin, Hunyuan3D, tasarim.ai, BlendedBoris 기술 리포트 기반 구성.
+      </p>
+    </section>
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    // =========================================================================
+    // Studio Data & Configuration (Backtick template literals for safety)
+    // =========================================================================
+    const ENGINE_META = {
+      tripo: { name: `Tripo 3.1`, hint: `약 20초 · 8K 텍스처 · 4종 초안` },
+      meshy: { name: `Meshy 7.1`, hint: `약 25초 · PBR 재질 최적화` },
+      rodin: { name: `Rodin Gen-2.5`, hint: `약 30초 · 멀티뷰 정밀 형상` },
+      hunyuan: { name: `Hunyuan3D 2.1`, hint: `약 28초 · 고정밀 곡면 복원` }
+    };
+
+    const PROMPT_PRESETS = {
+      headphones: {
+        title: `스튜디오 무선 헤드폰`,
+        slug: `studio-headphones`,
+        prompt: `매트 블랙과 브러시드 알루미늄 마감의 미니멀 무선 오버이어 헤드폰, 스튜디오 제품 디자인`,
+        material: `polymer`,
+        color: `#2c2d30`,
+        swatch: `graphite`,
+        trim: `chrome`
+      },
+      vase: {
+        title: `리브드 세라믹 화병`,
+        slug: `ribbed-ceramic-vase`,
+        prompt: `유광 스노우 화이트 유약이 입혀진 플루티드 세라믹 화병, 샴페인 골드 넥 링 디테일`,
+        material: `ceramic`,
+        color: `#f2f1ed`,
+        swatch: `ceramic`,
+        trim: `gold`
+      },
+      lamp: {
+        title: `아키텍처 데스크 램프`,
+        slug: `architectural-desk-lamp`,
+        prompt: `코발트 블루 돔 셰이드와 크롬 힌지 암을 갖춘 모던 알루미늄 데스크 램프`,
+        material: `titanium`,
+        color: `#1d5bb8`,
+        swatch: `cobalt`,
+        trim: `chrome`
+      },
+      bottle: {
+        title: `글래스 향수 보틀`,
+        slug: `luxury-perfume-bottle`,
+        prompt: `반투명 프로스트 글래스 바디와 샴페인 골드 캡이 어우러진 미니멀 럭셔리 향수 보틀`,
+        material: `glass`,
+        color: `#7e77a8`,
+        swatch: `lavender`,
+        trim: `gold`
+      },
+      speaker: {
+        title: `미니멀 스마트 스피커`,
+        slug: `minimal-smart-speaker`,
+        prompt: `세이지 그린 소프트 패브릭 폴리머와 브러시드 메탈 상단 링을 갖춘 원통형 스마트 스피커`,
+        material: `silicone`,
+        color: `#5c7a67`,
+        swatch: `sage`,
+        trim: `chrome`
+      },
+      mouse: {
+        title: `인체공학적 무선 마우스`,
+        slug: `ergonomic-wireless-mouse`,
+        prompt: `번트 테라코타 컬러의 무광 소프트 터치 무선 마우스, 아노다이징 메탈 스크롤 휠`,
+        material: `polymer`,
+        color: `#b8563a`,
+        swatch: `terracotta`,
+        trim: `obsidian`
+      }
+    };
+
+    const MATERIAL_PRESETS = {
+      polymer:  { name: `무광 매트 폴리머`, roughness: 0.68, metalness: 0.08, clearcoat: 0.10, bump: 0.22, opacity: 1.0 },
+      metal:    { name: `브러시드 알루미늄`, roughness: 0.26, metalness: 0.92, clearcoat: 0.18, bump: 0.30, opacity: 1.0 },
+      ceramic:  { name: `유광 세라믹`, roughness: 0.10, metalness: 0.02, clearcoat: 0.96, bump: 0.04, opacity: 1.0 },
+      titanium: { name: `아노다이징 티타늄`, roughness: 0.34, metalness: 0.84, clearcoat: 0.28, bump: 0.18, opacity: 1.0 },
+      silicone: { name: `소프트 실리콘`, roughness: 0.88, metalness: 0.00, clearcoat: 0.00, bump: 0.35, opacity: 1.0 },
+      glass:    { name: `프로스트 아크릴`, roughness: 0.16, metalness: 0.04, clearcoat: 1.00, bump: 0.05, opacity: 0.72 }
+    };
+
+    const TRIM_FINISHES = {
+      chrome:   { color: `#d8dce2`, metalness: 0.95, roughness: 0.12, clearcoat: 0.6 },
+      gold:     { color: `#d2b278`, metalness: 0.90, roughness: 0.20, clearcoat: 0.5 },
+      obsidian: { color: `#1f2024`, metalness: 0.45, roughness: 0.42, clearcoat: 0.25 },
+      copper:   { color: `#b97555`, metalness: 0.88, roughness: 0.24, clearcoat: 0.4 }
+    };
+
+    const VARIANT_FACTORS = [
+      { label: `초안 A`, sx: 1.00, sy: 1.00, sz: 1.00 },
+      { label: `초안 B`, sx: 0.86, sy: 1.08, sz: 0.88 },
+      { label: `초안 C`, sx: 1.15, sy: 0.92, sz: 1.08 },
+      { label: `초안 D`, sx: 1.06, sy: 1.05, sz: 1.12 }
+    ];
+
+    // Studio Application State (Compact JSON for persistence)
+    const appState = {
+      mode: `text`,
+      engine: `tripo`,
+      prompt: PROMPT_PRESETS.headphones.prompt,
+      activeModelId: `headphones`,
+      modelTitle: PROMPT_PRESETS.headphones.title,
+      variantIndex: 0,
+      materialPreset: `polymer`,
+      bodyColor: `#2c2d30`,
+      activeSwatch: `graphite`,
+      trimFinish: `chrome`,
+      roughness: 0.68,
+      metalness: 0.08,
+      clearcoat: 0.10,
+      bump: 0.22,
+      lightingPreset: `studio`,
+      autoRotate: true,
+      exportFilename: `studio-headphones`,
+      sampleImageId: `vase`,
+      history: []
+    };
+
+    // Three.js Global Objects
+    let renderer = null;
+    let scene = null;
+    let camera = null;
+    let modelRoot = null;
+    let bodyMaterial = null;
+    let trimMaterial = null;
+    let accentMaterial = null;
+    let cushionMaterial = null;
+    let shadowDisc = null;
+    let keyLight = null;
+    let fillLight = null;
+    let rimLight = null;
+    let hemiLight = null;
+    let microBumpTexture = null;
+    let animFrameId = null;
+
+    // Orbit Camera Spherical Coordinates
+    const camOrbit = {
+      theta: 0.68,
+      phi: 1.12,
+      radius: 4.3,
+      target: new THREE.Vector3(0, 0.1, 0),
+      isDragging: false,
+      isPanning: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    let generationTimer = null;
+
+    // =========================================================================
+    // Procedural Studio Textures & PBR Environment Map
+    // =========================================================================
+    function createMicroGrainTexture() {
+      const size = 256;
+      const canvas = document.createElement(`canvas`);
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext(`2d`);
+      if (!ctx) return null;
+      const imgData = ctx.createImageData(size, size);
+      for (let i = 0; i < imgData.data.length; i += 4) {
+        const n = 115 + Math.floor(Math.random() * 28);
+        imgData.data[i] = n;
+        imgData.data[i + 1] = n;
+        imgData.data[i + 2] = n;
+        imgData.data[i + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 6);
+      return tex;
+    }
+
+    function buildStudioEnvironment(threeRenderer) {
+      const pmrem = new THREE.PMREMGenerator(threeRenderer);
+      pmrem.compileEquirectangularShader();
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0xf3f4f8);
+
+      const panelGeo = new THREE.PlaneGeometry(12, 12);
+      const topPanel = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+      topPanel.position.set(0, 7, 0);
+      topPanel.rotation.x = Math.PI / 2;
+      envScene.add(topPanel);
+
+      const leftPanel = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0xe6effa, side: THREE.DoubleSide }));
+      leftPanel.position.set(-7, 1, 0);
+      leftPanel.rotation.y = Math.PI / 2;
+      envScene.add(leftPanel);
+
+      const rightPanel = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0xfff5ec, side: THREE.DoubleSide }));
+      rightPanel.position.set(7, 1, 0);
+      rightPanel.rotation.y = -Math.PI / 2;
+      envScene.add(rightPanel);
+
+      const backPanel = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0xdce0e8, side: THREE.DoubleSide }));
+      backPanel.position.set(0, 1, -7);
+      envScene.add(backPanel);
+
+      const envRT = pmrem.fromScene(envScene, 0.04);
+      pmrem.dispose();
+      return envRT.texture;
+    }
+
+    // =========================================================================
+    // Procedural Multi-Part 3D Product Geometry Builders
+    // =========================================================================
+    function createPartMesh(geometry, material, name) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = name;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function buildHeadphonesModel() {
+      const group = new THREE.Group();
+
+      // Curved ergonomic headband
+      const bandPoints = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = (i / 24) * Math.PI;
+        const x = Math.cos(t) * 0.96;
+        const y = Math.sin(t) * 1.05 + 0.15;
+        bandPoints.push(new THREE.Vector3(x, y, 0));
+      }
+      const bandCurve = new THREE.CatmullRomCurve3(bandPoints);
+      const bandGeo = new THREE.TubeGeometry(bandCurve, 40, 0.11, 16, false);
+      group.add(createPartMesh(bandGeo, bodyMaterial, `headband_arch`));
+
+      // Headband inner cushion pad
+      const padPoints = bandPoints.slice(5, 20);
+      const padCurve = new THREE.CatmullRomCurve3(padPoints);
+      const padGeo = new THREE.TubeGeometry(padCurve, 24, 0.125, 14, false);
+      group.add(createPartMesh(padGeo, cushionMaterial, `headband_cushion`));
+
+      // Left & Right assemblies
+      [-1, 1].forEach((side) => {
+        const sideLabel = side < 0 ? `left` : `right`;
+
+        // Metal slider stem
+        const stemGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.42, 20);
+        const stem = createPartMesh(stemGeo, trimMaterial, `${sideLabel}_slider_stem`);
+        stem.position.set(side * 0.98, -0.02, 0);
+        stem.rotation.z = side * -0.14;
+        group.add(stem);
+
+        // Yoke collar ring
+        const collarGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.1, 20);
+        const collar = createPartMesh(collarGeo, trimMaterial, `${sideLabel}_hinge_collar`);
+        collar.position.set(side * 0.96, 0.18, 0);
+        collar.rotation.z = side * -0.14;
+        group.add(collar);
+
+        // Outer beveled earcup shell
+        const cupProfile = [
+          new THREE.Vector2(0.01, 0.22),
+          new THREE.Vector2(0.28, 0.21),
+          new THREE.Vector2(0.46, 0.14),
+          new THREE.Vector2(0.52, 0.0),
+          new THREE.Vector2(0.48, -0.14),
+          new THREE.Vector2(0.38, -0.16)
+        ];
+        const cupGeo = new THREE.LatheGeometry(cupProfile, 40);
+        const cup = createPartMesh(cupGeo, bodyMaterial, `${sideLabel}_earcup_shell`);
+        cup.position.set(side * 0.88, -0.45, 0);
+        cup.rotation.z = side * -Math.PI / 2;
+        group.add(cup);
+
+        // Metallic trim ring around earcup
+        const ringGeo = new THREE.TorusGeometry(0.46, 0.024, 16, 48);
+        const ring = createPartMesh(ringGeo, trimMaterial, `${sideLabel}_earcup_trim_ring`);
+        ring.position.set(side * 0.96, -0.45, 0);
+        ring.rotation.y = Math.PI / 2;
+        group.add(ring);
+
+        // Plush ear cushion
+        const cushionGeo = new THREE.TorusGeometry(0.36, 0.14, 22, 48);
+        const cushion = createPartMesh(cushionGeo, cushionMaterial, `${sideLabel}_ear_cushion`);
+        cushion.position.set(side * 0.72, -0.45, 0);
+        cushion.rotation.y = Math.PI / 2;
+        group.add(cushion);
+      });
+
+      // Control button accent on right cup
+      const btnGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.06, 16);
+      const btn = createPartMesh(btnGeo, trimMaterial, `power_control_button`);
+      btn.position.set(0.95, -0.78, 0.24);
+      btn.rotation.x = 0.65;
+      group.add(btn);
+
+      return group;
+    }
+
+    function buildVaseModel() {
+      const group = new THREE.Group();
+
+      // Smooth ceramic vessel profile
+      const profile = [
+        new THREE.Vector2(0.001, -1.15),
+        new THREE.Vector2(0.46, -1.15),
+        new THREE.Vector2(0.52, -1.04),
+        new THREE.Vector2(0.76, -0.45),
+        new THREE.Vector2(0.78, 0.05),
+        new THREE.Vector2(0.56, 0.55),
+        new THREE.Vector2(0.34, 0.88),
+        new THREE.Vector2(0.39, 1.12),
+        new THREE.Vector2(0.44, 1.22),
+        new THREE.Vector2(0.36, 1.22),
+        new THREE.Vector2(0.28, 0.90),
+        new THREE.Vector2(0.01, 0.82)
+      ];
+      const vaseGeo = new THREE.LatheGeometry(profile, 64);
+
+      // Add subtle vertical fluted ribs by displacing radial vertices
+      const pos = vaseGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const r = Math.hypot(vx, vz);
+        if (r > 0.35 && vy > -1.0 && vy < 0.75) {
+          const angle = Math.atan2(vz, vx);
+          const rib = 1 + 0.032 * Math.cos(angle * 18);
+          pos.setX(i, vx * rib);
+          pos.setZ(i, vz * rib);
+        }
+      }
+      vaseGeo.computeVertexNormals();
+      group.add(createPartMesh(vaseGeo, bodyMaterial, `fluted_vase_body`));
+
+      // Metallic neck collar ring
+      const collarGeo = new THREE.TorusGeometry(0.36, 0.028, 18, 48);
+      const collar = createPartMesh(collarGeo, trimMaterial, `neck_trim_collar`);
+      collar.position.set(0, 0.88, 0);
+      collar.rotation.x = Math.PI / 2;
+      group.add(collar);
+
+      // Weighted metallic foot ring
+      const footGeo = new THREE.CylinderGeometry(0.49, 0.47, 0.08, 48);
+      const foot = createPartMesh(footGeo, trimMaterial, `weighted_base_ring`);
+      foot.position.set(0, -1.16, 0);
+      group.add(foot);
+
+      return group;
+    }
+
+    function buildLampModel() {
+      const group = new THREE.Group();
+
+      // Weighted circular base
+      const baseGeo = new THREE.CylinderGeometry(0.68, 0.74, 0.14, 48);
+      const base = createPartMesh(baseGeo, bodyMaterial, `lamp_base`);
+      base.position.set(-0.25, -1.12, 0);
+      group.add(base);
+
+      // Base metallic trim bezel
+      const baseRingGeo = new THREE.TorusGeometry(0.68, 0.02, 14, 48);
+      const baseRing = createPartMesh(baseRingGeo, trimMaterial, `lamp_base_bezel`);
+      baseRing.position.set(-0.25, -1.05, 0);
+      baseRing.rotation.x = Math.PI / 2;
+      group.add(baseRing);
+
+      // Lower arm
+      const lowerArmGeo = new THREE.CylinderGeometry(0.045, 0.055, 1.25, 20);
+      const lowerArm = createPartMesh(lowerArmGeo, trimMaterial, `lower_support_arm`);
+      lowerArm.position.set(-0.45, -0.48, 0);
+      lowerArm.rotation.z = 0.28;
+      group.add(lowerArm);
+
+      // Articulated joint disc
+      const jointGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.09, 24);
+      const joint = createPartMesh(jointGeo, trimMaterial, `articulated_hinge`);
+      joint.position.set(-0.62, 0.1, 0);
+      joint.rotation.x = Math.PI / 2;
+      group.add(joint);
+
+      // Upper arm
+      const upperArmGeo = new THREE.CylinderGeometry(0.04, 0.045, 1.15, 20);
+      const upperArm = createPartMesh(upperArmGeo, trimMaterial, `upper_cantilever_arm`);
+      upperArm.position.set(-0.18, 0.56, 0);
+      upperArm.rotation.z = -0.82;
+      group.add(upperArm);
+
+      // Dome shade
+      const shadeProfile = [
+        new THREE.Vector2(0.01, 0.36),
+        new THREE.Vector2(0.18, 0.34),
+        new THREE.Vector2(0.46, 0.15),
+        new THREE.Vector2(0.62, -0.18),
+        new THREE.Vector2(0.58, -0.20),
+        new THREE.Vector2(0.14, 0.28)
+      ];
+      const shadeGeo = new THREE.LatheGeometry(shadeProfile, 48);
+      const shade = createPartMesh(shadeGeo, bodyMaterial, `lamp_dome_shade`);
+      shade.position.set(0.36, 0.72, 0);
+      shade.rotation.z = -0.28;
+      group.add(shade);
+
+      // Warm glowing diffuser bulb
+      const bulbGeo = new THREE.SphereGeometry(0.18, 24, 18);
+      const bulb = createPartMesh(bulbGeo, accentMaterial, `warm_led_diffuser`);
+      bulb.position.set(0.33, 0.62, 0);
+      group.add(bulb);
+
+      return group;
+    }
+
+    function buildBottleModel() {
+      const group = new THREE.Group();
+
+      // Chamfered architectural glass flacon
+      const bodyGeo = new THREE.BoxGeometry(1.15, 1.32, 0.68, 6, 6, 6);
+      const pos = bodyGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const nx = vx * (1 - 0.08 * Math.pow(Math.abs(vy) / 0.66, 2));
+        const nz = vz * (1 - 0.08 * Math.pow(Math.abs(vy) / 0.66, 2));
+        pos.setXYZ(i, nx, vy, nz);
+      }
+      bodyGeo.computeVertexNormals();
+      const bottle = createPartMesh(bodyGeo, bodyMaterial, `perfume_flacon_body`);
+      bottle.position.set(0, -0.24, 0);
+      group.add(bottle);
+
+      // Inner essence core
+      const coreGeo = new THREE.BoxGeometry(0.86, 0.96, 0.46);
+      const core = createPartMesh(coreGeo, accentMaterial, `inner_fragrance_core`);
+      core.position.set(0, -0.28, 0);
+      group.add(core);
+
+      // Metallic atomizer collar
+      const neckGeo = new THREE.CylinderGeometry(0.22, 0.24, 0.22, 32);
+      const neck = createPartMesh(neckGeo, trimMaterial, `atomizer_collar`);
+      neck.position.set(0, 0.52, 0);
+      group.add(neck);
+
+      // Heavy sculpted cap
+      const capGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.52, 36);
+      const cap = createPartMesh(capGeo, trimMaterial, `sculpted_metal_cap`);
+      cap.position.set(0, 0.89, 0);
+      group.add(cap);
+
+      // Cap accent ring
+      const ringGeo = new THREE.TorusGeometry(0.325, 0.022, 14, 36);
+      const ring = createPartMesh(ringGeo, bodyMaterial, `cap_detail_band`);
+      ring.position.set(0, 0.68, 0);
+      ring.rotation.x = Math.PI / 2;
+      group.add(ring);
+
+      return group;
+    }
+
+    function buildSpeakerModel() {
+      const group = new THREE.Group();
+
+      // Pill-shaped acoustic body
+      const profile = [
+        new THREE.Vector2(0.01, -1.02),
+        new THREE.Vector2(0.62, -1.02),
+        new THREE.Vector2(0.76, -0.88),
+        new THREE.Vector2(0.78, 0.72),
+        new THREE.Vector2(0.66, 0.94),
+        new THREE.Vector2(0.01, 0.96)
+      ];
+      const bodyGeo = new THREE.LatheGeometry(profile, 56);
+      group.add(createPartMesh(bodyGeo, bodyMaterial, `acoustic_enclosure`));
+
+      // Top brushed control plate
+      const topPlateGeo = new THREE.CylinderGeometry(0.60, 0.64, 0.05, 48);
+      const topPlate = createPartMesh(topPlateGeo, trimMaterial, `top_touch_plate`);
+      topPlate.position.set(0, 0.96, 0);
+      group.add(topPlate);
+
+      // Illuminated status ring
+      const ledRingGeo = new THREE.TorusGeometry(0.42, 0.018, 12, 48);
+      const ledRing = createPartMesh(ledRingGeo, accentMaterial, `status_light_ring`);
+      ledRing.position.set(0, 0.99, 0);
+      ledRing.rotation.x = Math.PI / 2;
+      group.add(ledRing);
+
+      // Lower metallic acoustic trim band
+      const bandGeo = new THREE.CylinderGeometry(0.788, 0.788, 0.14, 56, 1, true);
+      const band = createPartMesh(bandGeo, trimMaterial, `lower_trim_band`);
+      band.position.set(0, -0.68, 0);
+      group.add(band);
+
+      // Anti-slip rubberized base pad
+      const basePadGeo = new THREE.CylinderGeometry(0.64, 0.62, 0.08, 48);
+      const basePad = createPartMesh(basePadGeo, cushionMaterial, `base_isolation_pad`);
+      basePad.position.set(0, -1.06, 0);
+      group.add(basePad);
+
+      return group;
+    }
+
+    function buildMouseModel() {
+      const group = new THREE.Group();
+
+      // Ergonomic sculpted shell
+      const shellGeo = new THREE.SphereGeometry(0.95, 48, 32);
+      const pos = shellGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let vx = pos.getX(i) * 0.72;
+        let vy = pos.getY(i) * 0.48;
+        let vz = pos.getZ(i) * 1.24;
+        if (vy < -0.1) vy = -0.12;
+        // Taper front nose slightly
+        if (vz > 0) {
+          vx *= (1 - 0.14 * (vz / 1.24));
+          vy *= (1 - 0.25 * (vz / 1.24));
+        }
+        // Gentle palm arch
+        if (vy > 0 && vz < 0.2) {
+          vy += 0.12 * Math.cos(vz * 1.3);
+        }
+        pos.setXYZ(i, vx, vy, vz);
+      }
+      shellGeo.computeVertexNormals();
+      const shell = createPartMesh(shellGeo, bodyMaterial, `ergonomic_top_shell`);
+      shell.position.set(0, -0.25, 0);
+      group.add(shell);
+
+      // Lower chassis skirt
+      const skirtGeo = new THREE.CylinderGeometry(0.68, 0.66, 0.14, 40);
+      skirtGeo.scale(0.95, 1, 1.62);
+      const skirt = createPartMesh(skirtGeo, cushionMaterial, `chassis_base_skirt`);
+      skirt.position.set(0, -0.36, 0);
+      group.add(skirt);
+
+      // Metallic scroll wheel
+      const wheelGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.11, 28);
+      const wheel = createPartMesh(wheelGeo, trimMaterial, `machined_scroll_wheel`);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(0, 0.08, 0.68);
+      group.add(wheel);
+
+      // Side thumb buttons
+      const sideBtn1 = createPartMesh(new THREE.BoxGeometry(0.05, 0.09, 0.22), trimMaterial, `thumb_forward_btn`);
+      sideBtn1.position.set(-0.62, -0.12, 0.22);
+      group.add(sideBtn1);
+
+      const sideBtn2 = createPartMesh(new THREE.BoxGeometry(0.05, 0.09, 0.22), trimMaterial, `thumb_back_btn`);
+      sideBtn2.position.set(-0.63, -0.12, -0.05);
+      group.add(sideBtn2);
+
+      return group;
+    }
+
+    function buildCustomSculptModel(promptStr) {
+      const group = new THREE.Group();
+      // Deterministic seed from prompt text so every custom prompt builds a distinct form
+      let seed = 0;
+      for (let i = 0; i < promptStr.length; i++) {
+        seed = (seed * 31 + promptStr.charCodeAt(i)) % 9973;
+      }
+      const twistFactor = 0.6 + (seed % 7) * 0.18;
+      const lobeCount = 3 + (seed % 5);
+
+      const coreGeo = new THREE.TorusKnotGeometry(0.64, 0.22, 128, 28, 2, Math.max(2, lobeCount - 1));
+      const pos = coreGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const wave = 1 + 0.06 * Math.sin(vy * twistFactor * 3);
+        pos.setXYZ(i, vx * wave, vy, vz * wave);
+      }
+      coreGeo.computeVertexNormals();
+      const sculpt = createPartMesh(coreGeo, bodyMaterial, `generative_sculpt_body`);
+      sculpt.position.set(0, 0.12, 0);
+      group.add(sculpt);
+
+      // Gallery pedestal ring & base
+      const ringGeo = new THREE.TorusGeometry(0.82, 0.032, 16, 48);
+      const ring = createPartMesh(ringGeo, trimMaterial, `orbital_trim_ring`);
+      ring.position.set(0, -0.82, 0);
+      ring.rotation.x = Math.PI / 2;
+      group.add(ring);
+
+      const plinthGeo = new THREE.CylinderGeometry(0.76, 0.84, 0.22, 48);
+      const plinth = createPartMesh(plinthGeo, cushionMaterial, `studio_plinth_base`);
+      plinth.position.set(0, -0.96, 0);
+      group.add(plinth);
+
+      return group;
+    }
+
+    function detectModelTypeFromPrompt(text) {
+      const t = (text || ``).toLowerCase();
+      if (/헤드폰|헤드셋|headphone|오디오|이어컵/.test(t)) return `headphones`;
+      if (/화병|도자기|세라믹|vase|꽃병|항아리/.test(t)) return `vase`;
+      if (/램프|조명|스탠드|lamp|등|라이트/.test(t)) return `lamp`;
+      if (/향수|보틀|병|bottle|perfume|텀블러|플라콘/.test(t)) return `bottle`;
+      if (/스피커|speaker|우퍼|사운드바/.test(t)) return `speaker`;
+      if (/마우스|mouse|게이밍|컨트롤러/.test(t)) return `mouse`;
+      return `custom`;
+    }
+
+    function rebuild3DModel(modelId, variantIdx, promptText) {
+      if (!scene || !modelRoot) return;
+      while (modelRoot.children.length > 0) {
+        const child = modelRoot.children[0];
+        modelRoot.remove(child);
+        if (child.geometry) child.geometry.dispose();
+      }
+
+      let built = null;
+      if (modelId === `headphones`) built = buildHeadphonesModel();
+      else if (modelId === `vase`) built = buildVaseModel();
+      else if (modelId === `lamp`) built = buildLampModel();
+      else if (modelId === `bottle`) built = buildBottleModel();
+      else if (modelId === `speaker`) built = buildSpeakerModel();
+      else if (modelId === `mouse`) built = buildMouseModel();
+      else built = buildCustomSculptModel(promptText || `studio-object`);
+
+      const vf = VARIANT_FACTORS[variantIdx] || VARIANT_FACTORS[0];
+      built.scale.set(vf.sx, vf.sy, vf.sz);
+
+      // Move all children into modelRoot so export traverses cleanly
+      while (built.children.length > 0) {
+        const part = built.children[0];
+        part.scale.multiply(built.scale);
+        part.position.multiply(built.scale);
+        modelRoot.add(part);
+      }
+
+      // Update part count readout
+      const partCountEl = document.getElementById(`export-part-count`);
+      if (partCountEl) partCountEl.textContent = `${modelRoot.children.length} 파츠`;
+    }
+
+    // =========================================================================
+    // Three.js Scene Initialization & Render Loop
+    // =========================================================================
+    function initThreeViewport() {
+      const container = document.getElementById(`viewport-container`);
+      if (!container || typeof THREE === `undefined`) return;
+
+      const width = container.clientWidth || 640;
+      const height = container.clientHeight || 460;
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      scene = new THREE.Scene();
+      scene.environment = buildStudioEnvironment(renderer);
+
+      camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+      updateCameraPosition();
+
+      // Studio Lighting Rig
+      hemiLight = new THREE.HemisphereLight(0xffffff, 0xd8dce4, 0.65);
+      scene.add(hemiLight);
+
+      keyLight = new THREE.DirectionalLight(0xffffff, 1.85);
+      keyLight.position.set(3.5, 5.2, 4.0);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      fillLight = new THREE.DirectionalLight(0xdbeaff, 0.75);
+      fillLight.position.set(-4.2, 2.2, 2.5);
+      scene.add(fillLight);
+
+      rimLight = new THREE.DirectionalLight(0xfff1e0, 0.95);
+      rimLight.position.set(0.4, 3.6, -4.5);
+      scene.add(rimLight);
+
+      // Soft studio contact shadow plane
+      const floorGeo = new THREE.PlaneGeometry(14, 14);
+      const floorMat = new THREE.ShadowMaterial({ opacity: 0.14 });
+      shadowDisc = new THREE.Mesh(floorGeo, floorMat);
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.y = -1.24;
+      shadowDisc.receiveShadow = true;
+      scene.add(shadowDisc);
+
+      // Shared Live PBR Materials
+      microBumpTexture = createMicroGrainTexture();
+      bodyMaterial = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(appState.bodyColor),
+        roughness: appState.roughness,
+        metalness: appState.metalness,
+        clearcoat: appState.clearcoat,
+        clearcoatRoughness: 0.12,
+        bumpMap: microBumpTexture,
+        bumpScale: appState.bump * 0.025,
+        envMapIntensity: 1.15
+      });
+
+      const trimSpec = TRIM_FINISHES[appState.trimFinish] || TRIM_FINISHES.chrome;
+      trimMaterial = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(trimSpec.color),
+        metalness: trimSpec.metalness,
+        roughness: trimSpec.roughness,
+        clearcoat: trimSpec.clearcoat,
+        envMapIntensity: 1.35
+      });
+
+      cushionMaterial = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(`#232428`),
+        roughness: 0.90,
+        metalness: 0.02,
+        bumpMap: microBumpTexture,
+        bumpScale: 0.015
+      });
+
+      accentMaterial = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(`#fff2d6`),
+        emissive: new THREE.Color(`#ffb86c`),
+        emissiveIntensity: 0.35,
+        roughness: 0.25,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.88
+      });
+
+      modelRoot = new THREE.Group();
+      scene.add(modelRoot);
+
+      rebuild3DModel(appState.activeModelId, appState.variantIndex, appState.prompt);
+      applyLightingRig(appState.lightingPreset);
+      syncThreeMaterials();
+
+      bindViewportControls(container);
+
+      // ResizeObserver to prevent clipping/blanking inside preview pane
+      if (typeof ResizeObserver !== `undefined`) {
+        const ro = new ResizeObserver(() => {
+          if (!renderer || !camera || !container) return;
+          const w = container.clientWidth;
+          const h = container.clientHeight;
+          if (w > 0 && h > 0) {
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+          }
+        });
+        ro.observe(container);
+      }
+
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      function animate() {
+        animFrameId = requestAnimationFrame(animate);
+        if (appState.autoRotate && !camOrbit.isDragging) {
+          camOrbit.theta += 0.0045;
+          updateCameraPosition();
+        }
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    function updateCameraPosition() {
+      if (!camera) return;
+      const sinPhi = Math.sin(camOrbit.phi);
+      const x = camOrbit.target.x + camOrbit.radius * sinPhi * Math.sin(camOrbit.theta);
+      const y = camOrbit.target.y + camOrbit.radius * Math.cos(camOrbit.phi);
+      const z = camOrbit.target.z + camOrbit.radius * sinPhi * Math.cos(camOrbit.theta);
+      camera.position.set(x, y, z);
+      camera.lookAt(camOrbit.target);
+    }
+
+    function bindViewportControls(container) {
+      container.addEventListener(`contextmenu`, (e) => e.preventDefault());
+
+      container.addEventListener(`pointerdown`, (e) => {
+        camOrbit.isDragging = true;
+        camOrbit.isPanning = (e.button === 2 || e.shiftKey);
+        camOrbit.lastX = e.clientX;
+        camOrbit.lastY = e.clientY;
+        container.setPointerCapture(e.pointerId);
+      });
+
+      container.addEventListener(`pointermove`, (e) => {
+        if (!camOrbit.isDragging) return;
+        const dx = e.clientX - camOrbit.lastX;
+        const dy = e.clientY - camOrbit.lastY;
+        camOrbit.lastX = e.clientX;
+        camOrbit.lastY = e.clientY;
+
+        if (camOrbit.isPanning) {
+          camOrbit.target.y = Math.max(-1.2, Math.min(1.2, camOrbit.target.y + dy * 0.004));
+        } else {
+          camOrbit.theta -= dx * 0.008;
+          camOrbit.phi = Math.max(0.22, Math.min(2.65, camOrbit.phi - dy * 0.007));
+        }
+        updateCameraPosition();
+      });
+
+      const endDrag = () => { camOrbit.isDragging = false; camOrbit.isPanning = false; };
+      container.addEventListener(`pointerup`, endDrag);
+      container.addEventListener(`pointercancel`, endDrag);
+
+      container.addEventListener(`wheel`, (e) => {
+        e.preventDefault();
+        camOrbit.radius = Math.max(2.3, Math.min(7.5, camOrbit.radius + e.deltaY * 0.003));
+        updateCameraPosition();
+      }, { passive: false });
+    }
+
+    function syncThreeMaterials() {
+      if (!bodyMaterial || !trimMaterial) return;
+      bodyMaterial.color.set(appState.bodyColor);
+      bodyMaterial.roughness = appState.roughness;
+      bodyMaterial.metalness = appState.metalness;
+      bodyMaterial.clearcoat = appState.clearcoat;
+      bodyMaterial.bumpScale = appState.bump * 0.03;
+
+      const matSpec = MATERIAL_PRESETS[appState.materialPreset] || MATERIAL_PRESETS.polymer;
+      const isTranslucent = matSpec.opacity < 0.99;
+      bodyMaterial.transparent = isTranslucent;
+      bodyMaterial.opacity = matSpec.opacity;
+      bodyMaterial.needsUpdate = true;
+
+      const trimSpec = TRIM_FINISHES[appState.trimFinish] || TRIM_FINISHES.chrome;
+      trimMaterial.color.set(trimSpec.color);
+      trimMaterial.metalness = trimSpec.metalness;
+      trimMaterial.roughness = trimSpec.roughness;
+      trimMaterial.clearcoat = trimSpec.clearcoat;
+      trimMaterial.needsUpdate = true;
+    }
+
+    function applyLightingRig(preset) {
+      if (!keyLight || !fillLight || !rimLight || !hemiLight) return;
+      if (preset === `daylight`) {
+        hemiLight.intensity = 0.85;
+        keyLight.color.setHex(0xfff9f0);
+        keyLight.intensity = 2.05;
+        fillLight.color.setHex(0xd6ecff);
+        fillLight.intensity = 0.9;
+        rimLight.intensity = 0.65;
+      } else if (preset === `rim`) {
+        hemiLight.intensity = 0.35;
+        keyLight.color.setHex(0xffffff);
+        keyLight.intensity = 1.45;
+        fillLight.color.setHex(0xc8dcf5);
+        fillLight.intensity = 0.45;
+        rimLight.color.setHex(0xffe7c2);
+        rimLight.intensity = 2.25;
+      } else {
+        hemiLight.intensity = 0.65;
+        keyLight.color.setHex(0xffffff);
+        keyLight.intensity = 1.85;
+        fillLight.color.setHex(0xdbeaff);
+        fillLight.intensity = 0.75;
+        rimLight.color.setHex(0xfff1e0);
+        rimLight.intensity = 0.95;
+      }
+    }
+
+    // =========================================================================
+    // UI Interaction Handlers (Hoisted function declarations)
+    // =========================================================================
+    function setInputMode(mode) {
+      appState.mode = mode === `image` ? `image` : `text`;
+      const tabText = document.getElementById(`tab-text-mode`);
+      const tabImg = document.getElementById(`tab-image-mode`);
+      const panelText = document.getElementById(`panel-text-mode`);
+      const panelImg = document.getElementById(`panel-image-mode`);
+
+      if (tabText) {
+        tabText.classList.toggle(`is-active`, appState.mode === `text`);
+        tabText.setAttribute(`aria-selected`, appState.mode === `text` ? `true` : `false`);
+      }
+      if (tabImg) {
+        tabImg.classList.toggle(`is-active`, appState.mode === `image`);
+        tabImg.setAttribute(`aria-selected`, appState.mode === `image` ? `true` : `false`);
+      }
+      if (panelText) panelText.classList.toggle(`is-hidden`, appState.mode !== `text`);
+      if (panelImg) panelImg.classList.toggle(`is-hidden`, appState.mode !== `image`);
+      persistState();
+    }
+
+    function applyPromptPreset(presetId) {
+      const preset = PROMPT_PRESETS[presetId];
+      if (!preset) return;
+
+      const promptEl = document.getElementById(`prompt-input`);
+      if (promptEl) promptEl.value = preset.prompt;
+
+      appState.prompt = preset.prompt;
+      appState.activeModelId = presetId;
+      appState.modelTitle = preset.title;
+      appState.exportFilename = preset.slug;
+
+      const exportInput = document.getElementById(`export-filename`);
+      if (exportInput) exportInput.value = preset.slug;
+
+      document.querySelectorAll(`.chip-btn[data-preset]`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, btn.dataset.preset === presetId);
+      });
+
+      // Apply recommended starting finish for that product
+      applyMaterialPreset(preset.material, true);
+      selectBodySwatch(preset.swatch, preset.color, true);
+      selectTrimFinish(preset.trim, true);
+
+      runGenerationSequence(presetId, preset.title, preset.prompt);
+    }
+
+    function onEngineChange(engineId) {
+      appState.engine = engineId;
+      const meta = ENGINE_META[engineId] || ENGINE_META.tripo;
+      const hintEl = document.getElementById(`engine-speed-hint`);
+      if (hintEl) hintEl.textContent = meta.hint;
+      updateViewportHeader();
+      persistState();
+    }
+
+    function triggerGeneration() {
+      if (appState.mode === `text`) {
+        const promptEl = document.getElementById(`prompt-input`);
+        const text = promptEl ? promptEl.value.trim() : ``;
+        if (!text) {
+          setGenStatus(`프롬프트를 한 줄 이상 입력해 주세요.`, 0);
+          return;
+        }
+        appState.prompt = text;
+        const detected = detectModelTypeFromPrompt(text);
+        appState.activeModelId = detected;
+        appState.modelTitle = detected === `custom`
+          ? `커스텀 AI 오브제`
+          : (PROMPT_PRESETS[detected] ? PROMPT_PRESETS[detected].title : `커스텀 3D 제품`);
+        appState.exportFilename = detected === `custom`
+          ? `custom-3d-object`
+          : (PROMPT_PRESETS[detected] ? PROMPT_PRESETS[detected].slug : `studio-model`);
+
+        const exportInput = document.getElementById(`export-filename`);
+        if (exportInput) exportInput.value = appState.exportFilename;
+
+        document.querySelectorAll(`.chip-btn[data-preset]`).forEach((btn) => {
+          btn.classList.toggle(`is-active`, btn.dataset.preset === detected);
+        });
+
+        runGenerationSequence(detected, appState.modelTitle, text);
+      } else {
+        const sample = PROMPT_PRESETS[appState.sampleImageId] || PROMPT_PRESETS.vase;
+        appState.activeModelId = appState.sampleImageId;
+        appState.modelTitle = `이미지 변환 · ${sample.title}`;
+        appState.exportFilename = `img2d-${sample.slug}`;
+        const exportInput = document.getElementById(`export-filename`);
+        if (exportInput) exportInput.value = appState.exportFilename;
+        runGenerationSequence(appState.sampleImageId, appState.modelTitle, `이미지 참조 기반 3D 생성`);
+      }
+    }
+
+    function runGenerationSequence(modelId, title, promptText) {
+      if (generationTimer) clearInterval(generationTimer);
+      const overlay = document.getElementById(`viewport-gen-overlay`);
+      const overlayMsg = document.getElementById(`viewport-gen-msg`);
+      const genBtn = document.getElementById(`generate-btn`);
+
+      if (overlay) overlay.classList.add(`is-visible`);
+      if (genBtn) genBtn.disabled = true;
+
+      const engineName = (ENGINE_META[appState.engine] || ENGINE_META.tripo).name;
+      const stages = [
+        { pct: 22, msg: `${engineName}: 입력 특징 및 실루엣 분석 중…` },
+        { pct: 58, msg: `${engineName}: 입체 3D 볼륨 형상 생성 중…` },
+        { pct: 86, msg: `${engineName}: PBR 재질 및 UV 매핑 적용 중…` },
+        { pct: 100, msg: `${engineName} 3D 생성 완료` }
+      ];
+
+      let step = 0;
+      setGenStatus(stages[0].msg, stages[0].pct);
+      if (overlayMsg) overlayMsg.textContent = stages[0].msg;
+
+      generationTimer = setInterval(() => {
+        step += 1;
+        if (step < stages.length - 1) {
+          setGenStatus(stages[step].msg, stages[step].pct);
+          if (overlayMsg) overlayMsg.textContent = stages[step].msg;
+        } else {
+          clearInterval(generationTimer);
+          generationTimer = null;
+          rebuild3DModel(modelId, appState.variantIndex, promptText);
+          updateViewportHeader();
+          setGenStatus(stages[3].msg, 100);
+          if (overlay) overlay.classList.remove(`is-visible`);
+          if (genBtn) genBtn.disabled = false;
+          addHistoryEntry(title, modelId);
+          persistState();
+        }
+      }, 360);
+    }
+
+    function setGenStatus(label, pct) {
+      const labelEl = document.getElementById(`gen-status-label`);
+      const pctEl = document.getElementById(`gen-status-pct`);
+      const fillEl = document.getElementById(`gen-progress-fill`);
+      if (labelEl) labelEl.textContent = label;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (fillEl) fillEl.style.width = `${pct}%`;
+    }
+
+    function updateViewportHeader() {
+      const titleEl = document.getElementById(`viewport-title`);
+      const pillEl = document.getElementById(`viewport-engine-pill`);
+      const engineName = (ENGINE_META[appState.engine] || ENGINE_META.tripo).name;
+      const vLabel = (VARIANT_FACTORS[appState.variantIndex] || VARIANT_FACTORS[0]).label;
+      if (titleEl) titleEl.textContent = appState.modelTitle;
+      if (pillEl) pillEl.textContent = `${engineName} · ${vLabel}`;
+    }
+
+    function selectVariant(idx) {
+      appState.variantIndex = idx;
+      document.querySelectorAll(`.variant-strip .chip-btn`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, Number(btn.dataset.variant) === idx);
+      });
+      rebuild3DModel(appState.activeModelId, idx, appState.prompt);
+      updateViewportHeader();
+      persistState();
+    }
+
+    function setLightingPreset(preset) {
+      appState.lightingPreset = preset;
+      document.querySelectorAll(`.lighting-strip .chip-btn`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, btn.dataset.light === preset);
+      });
+      applyLightingRig(preset);
+      persistState();
+    }
+
+    function setCameraView(view) {
+      if (view === `front`) {
+        camOrbit.theta = 0; camOrbit.phi = 1.45; camOrbit.radius = 4.2;
+      } else if (view === `side`) {
+        camOrbit.theta = Math.PI / 2; camOrbit.phi = 1.45; camOrbit.radius = 4.2;
+      } else if (view === `top`) {
+        camOrbit.theta = 0.25; camOrbit.phi = 0.35; camOrbit.radius = 4.5;
+      } else {
+        camOrbit.theta = 0.68; camOrbit.phi = 1.12; camOrbit.radius = 4.3;
+      }
+      camOrbit.target.set(0, 0.1, 0);
+      updateCameraPosition();
+    }
+
+    function toggleAutoRotate() {
+      appState.autoRotate = !appState.autoRotate;
+      const btn = document.getElementById(`btn-auto-rotate`);
+      if (btn) {
+        btn.classList.toggle(`is-active`, appState.autoRotate);
+        btn.setAttribute(`aria-pressed`, appState.autoRotate ? `true` : `false`);
+      }
+      persistState();
+    }
+
+    // =========================================================================
+    // Image-to-3D Upload & Dominant Color Extraction
+    // =========================================================================
+    function handleImageUpload(input) {
+      if (!input || !input.files || !input.files[0]) return;
+      const file = input.files[0];
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const emptyEl = document.getElementById(`upload-empty-state`);
+          const prevEl = document.getElementById(`upload-preview-state`);
+          const thumbEl = document.getElementById(`uploaded-img-preview`);
+          const nameEl = document.getElementById(`uploaded-img-name`);
+          const analysisEl = document.getElementById(`uploaded-img-analysis`);
+
+          if (thumbEl) thumbEl.src = ev.target.result;
+          if (nameEl) nameEl.textContent = file.name;
+          if (emptyEl) emptyEl.classList.add(`is-hidden`);
+          if (prevEl) prevEl.classList.remove(`is-hidden`);
+
+          // Extract dominant non-white color & aspect hint
+          const analysis = analyzeImagePaletteAndShape(img, file.name);
+          if (analysisEl) {
+            analysisEl.textContent = `추출 컬러 ${analysis.hex.toUpperCase()} · ${analysis.shapeLabel}`;
+          }
+
+          appState.sampleImageId = analysis.modelId;
+          appState.activeModelId = analysis.modelId;
+          appState.modelTitle = `이미지 변환 · ${file.name.replace(/\.[^.]+$/, ``)}`;
+          appState.exportFilename = `img3d-model`;
+          const exportInput = document.getElementById(`export-filename`);
+          if (exportInput) exportInput.value = appState.exportFilename;
+
+          onCustomColorInput(analysis.hex, true);
+          runGenerationSequence(analysis.modelId, appState.modelTitle, file.name);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function analyzeImagePaletteAndShape(img, filename) {
+      const c = document.createElement(`canvas`);
+      c.width = 48;
+      c.height = 48;
+      const ctx = c.getContext(`2d`);
+      let rSum = 0, gSum = 0, bSum = 0, count = 0;
+      if (ctx) {
+        ctx.drawImage(img, 0, 0, 48, 48);
+        const data = ctx.getImageData(0, 0, 48, 48).data;
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          // Ignore near-pure white studio background
+          if (r > 235 && g > 235 && b > 235) continue;
+          rSum += r; gSum += g; bSum += b; count++;
+        }
+      }
+      const rAvg = count > 0 ? Math.round(rSum / count) : 60;
+      const gAvg = count > 0 ? Math.round(gSum / count) : 95;
+      const bAvg = count > 0 ? Math.round(bSum / count) : 145;
+      const toHex = (n) => n.toString(16).padStart(2, `0`);
+      const hex = `#${toHex(rAvg)}${toHex(gAvg)}${toHex(bAvg)}`;
+
+      const detectedByName = detectModelTypeFromPrompt(filename);
+      const ratio = img.height > 0 ? img.width / img.height : 1;
+      let modelId = detectedByName !== `custom` ? detectedByName : `vase`;
+      let shapeLabel = `균형 실루엣`;
+      if (detectedByName === `custom`) {
+        if (ratio > 1.25) { modelId = `mouse`; shapeLabel = `수평 폼 팩터`; }
+        else if (ratio < 0.85) { modelId = `bottle`; shapeLabel = `수직 보틀형 실루엣`; }
+        else { modelId = `headphones`; shapeLabel = `대칭 오브제 실루엣`; }
+      }
+      return { hex, modelId, shapeLabel };
+    }
+
+    function selectSampleImage(sampleId) {
+      appState.sampleImageId = sampleId;
+      document.querySelectorAll(`.sample-photo-btn`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, btn.dataset.sample === sampleId);
+      });
+
+      const preset = PROMPT_PRESETS[sampleId] || PROMPT_PRESETS.vase;
+      const srcCanvas = document.getElementById(`sample-canvas-${sampleId}`);
+      const emptyEl = document.getElementById(`upload-empty-state`);
+      const prevEl = document.getElementById(`upload-preview-state`);
+      const thumbEl = document.getElementById(`uploaded-img-preview`);
+      const nameEl = document.getElementById(`uploaded-img-name`);
+      const analysisEl = document.getElementById(`uploaded-img-analysis`);
+
+      if (srcCanvas && thumbEl) thumbEl.src = srcCanvas.toDataURL(`image/png`);
+      if (nameEl) nameEl.textContent = `${preset.title} 샘플.png`;
+      if (analysisEl) analysisEl.textContent = `추출 컬러 ${preset.color.toUpperCase()} · 스튜디오 제품 실루엣`;
+      if (emptyEl) emptyEl.classList.add(`is-hidden`);
+      if (prevEl) prevEl.classList.remove(`is-hidden`);
+
+      appState.activeModelId = sampleId;
+      appState.modelTitle = `이미지 변환 · ${preset.title}`;
+      appState.exportFilename = `img3d-${preset.slug}`;
+      const exportInput = document.getElementById(`export-filename`);
+      if (exportInput) exportInput.value = appState.exportFilename;
+
+      applyMaterialPreset(preset.material, true);
+      selectBodySwatch(preset.swatch, preset.color, true);
+      selectTrimFinish(preset.trim, true);
+      runGenerationSequence(sampleId, appState.modelTitle, preset.prompt);
+    }
+
+    function drawSampleThumbnails() {
+      const samples = [
+        { id: `vase`, bg: `#f1efe9`, fg: `#ffffff`, accent: `#d2b278` },
+        { id: `headphones`, bg: `#e9eef5`, fg: `#2c2d30`, accent: `#9aa3b2` },
+        { id: `bottle`, bg: `#efeaf5`, fg: `#7e77a8`, accent: `#d2b278` }
+      ];
+      samples.forEach((s) => {
+        const c = document.getElementById(`sample-canvas-${s.id}`);
+        if (!c) return;
+        const ctx = c.getContext(`2d`);
+        if (!ctx) return;
+        ctx.fillStyle = s.bg;
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        ctx.fillStyle = `rgba(0,0,0,0.08)`;
+        ctx.beginPath();
+        ctx.ellipse(60, 68, 26, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (s.id === `vase`) {
+          ctx.fillStyle = s.fg;
+          ctx.beginPath();
+          ctx.ellipse(60, 44, 18, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(51, 16, 18, 16);
+          ctx.fillStyle = s.accent;
+          ctx.fillRect(50, 26, 20, 4);
+        } else if (s.id === `headphones`) {
+          ctx.strokeStyle = s.fg;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(60, 42, 22, Math.PI, 0);
+          ctx.stroke();
+          ctx.fillStyle = s.fg;
+          ctx.beginPath();
+          ctx.arc(38, 48, 10, 0, Math.PI * 2);
+          ctx.arc(82, 48, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = s.accent;
+          ctx.fillRect(36, 36, 4, 8);
+          ctx.fillRect(80, 36, 4, 8);
+        } else {
+          ctx.fillStyle = s.fg;
+          ctx.fillRect(42, 30, 36, 36);
+          ctx.fillStyle = s.accent;
+          ctx.fillRect(52, 16, 16, 14);
+        }
+      });
+    }
+
+    // =========================================================================
+    // PBR Material & Color Customization Handlers
+    // =========================================================================
+    function applyMaterialPreset(matId, skipSave) {
+      const spec = MATERIAL_PRESETS[matId];
+      if (!spec) return;
+      appState.materialPreset = matId;
+      appState.roughness = spec.roughness;
+      appState.metalness = spec.metalness;
+      appState.clearcoat = spec.clearcoat;
+      appState.bump = spec.bump;
+
+      document.querySelectorAll(`.mat-preset-btn`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, btn.dataset.mat === matId);
+      });
+
+      syncPbrInputsToDom();
+      syncThreeMaterials();
+      if (!skipSave) persistState();
+    }
+
+    function selectBodySwatch(swatchId, hex, skipSave) {
+      appState.activeSwatch = swatchId;
+      appState.bodyColor = hex;
+      document.querySelectorAll(`.swatch-btn`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, btn.dataset.swatch === swatchId);
+      });
+      const picker = document.getElementById(`custom-color-picker`);
+      const hexLabel = document.getElementById(`active-color-hex`);
+      if (picker) picker.value = hex;
+      if (hexLabel) hexLabel.textContent = hex.toUpperCase();
+      syncThreeMaterials();
+      if (!skipSave) persistState();
+    }
+
+    function onCustomColorInput(hex, skipSave) {
+      appState.activeSwatch = `custom`;
+      appState.bodyColor = hex;
+      document.querySelectorAll(`.swatch-btn`).forEach((btn) => btn.classList.remove(`is-active`));
+      const picker = document.getElementById(`custom-color-picker`);
+      const hexLabel = document.getElementById(`active-color-hex`);
+      if (picker) picker.value = hex;
+      if (hexLabel) hexLabel.textContent = hex.toUpperCase();
+      syncThreeMaterials();
+      if (!skipSave) persistState();
+    }
+
+    function selectTrimFinish(trimId, skipSave) {
+      appState.trimFinish = trimId;
+      document.querySelectorAll(`[data-trim]`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, btn.dataset.trim === trimId);
+      });
+      syncThreeMaterials();
+      if (!skipSave) persistState();
+    }
+
+    function syncPbrFromSlider(prop, rawVal) {
+      const val = clamp01(parseFloat(rawVal));
+      appState[prop] = val;
+      const numEl = document.getElementById(`num-${prop}`);
+      if (numEl) numEl.value = val.toFixed(2);
+      syncThreeMaterials();
+      persistState();
+    }
+
+    function syncPbrFromNumber(prop, rawVal) {
+      const parsed = parseFloat(rawVal);
+      if (Number.isNaN(parsed)) return;
+      const val = clamp01(parsed);
+      appState[prop] = val;
+      const sliderEl = document.getElementById(`slider-${prop}`);
+      if (sliderEl) sliderEl.value = val;
+      syncThreeMaterials();
+      persistState();
+    }
+
+    function syncPbrInputsToDom() {
+      [`roughness`, `metalness`, `clearcoat`, `bump`].forEach((prop) => {
+        const s = document.getElementById(`slider-${prop}`);
+        const n = document.getElementById(`num-${prop}`);
+        if (s) s.value = appState[prop];
+        if (n) n.value = Number(appState[prop]).toFixed(2);
+      });
+    }
+
+    function clamp01(v) {
+      return Math.max(0, Math.min(1, v));
+    }
+
+    function onExportNameInput(val) {
+      appState.exportFilename = val.replace(/[^a-zA-Z0-9_-]/g, `-`) || `studio-model`;
+      persistState();
+    }
+
+    // =========================================================================
+    // Real Client-Side GLB (glTF 2.0 Binary) & Wavefront OBJ Exporters
+    // =========================================================================
+    function buildOBJText(root, scaleFactor, modelName) {
+      const lines = [
+        `# AI 3D Studio Export (${modelName})`,
+        `# Scale: ${scaleFactor}x`,
+        ``
+      ];
+      let vOffset = 1;
+      let vtOffset = 1;
+      let vnOffset = 1;
+
+      const worldMat = new THREE.Matrix4();
+      const normMat = new THREE.Matrix3();
+      const vVec = new THREE.Vector3();
+      const nVec = new THREE.Vector3();
+
+      root.updateMatrixWorld(true);
+      root.traverse((obj) => {
+        if (!obj.isMesh || !obj.geometry) return;
+        const geo = obj.geometry;
+        const pos = geo.attributes.position;
+        if (!pos) return;
+        if (!geo.attributes.normal) geo.computeVertexNormals();
+        const norm = geo.attributes.normal;
+        const uv = geo.attributes.uv;
+
+        worldMat.copy(obj.matrixWorld);
+        normMat.getNormalMatrix(worldMat);
+
+        lines.push(`o ${obj.name || `part`}`);
+
+        for (let i = 0; i < pos.count; i++) {
+          vVec.fromBufferAttribute(pos, i).applyMatrix4(worldMat).multiplyScalar(scaleFactor);
+          lines.push(`v ${vVec.x.toFixed(5)} ${vVec.y.toFixed(5)} ${vVec.z.toFixed(5)}`);
+        }
+
+        const uvCount = uv ? uv.count : pos.count;
+        for (let i = 0; i < uvCount; i++) {
+          const u = uv ? uv.getX(i) : 0;
+          const v = uv ? uv.getY(i) : 0;
+          lines.push(`vt ${u.toFixed(4)} ${v.toFixed(4)}`);
+        }
+
+        for (let i = 0; i < norm.count; i++) {
+          nVec.fromBufferAttribute(norm, i).applyMatrix3(normMat).normalize();
+          lines.push(`vn ${nVec.x.toFixed(5)} ${nVec.y.toFixed(5)} ${nVec.z.toFixed(5)}`);
+        }
+
+        const index = geo.index;
+        if (index) {
+          for (let i = 0; i < index.count; i += 3) {
+            const a = index.getX(i);
+            const b = index.getX(i + 1);
+            const c = index.getX(i + 2);
+            lines.push(
+              `f ${a + vOffset}/${a + vtOffset}/${a + vnOffset} ` +
+              `${b + vOffset}/${b + vtOffset}/${b + vnOffset} ` +
+              `${c + vOffset}/${c + vtOffset}/${c + vnOffset}`
+            );
+          }
+        } else {
+          for (let i = 0; i < pos.count; i += 3) {
+            const a = i, b = i + 1, c = i + 2;
+            lines.push(
+              `f ${a + vOffset}/${a + vtOffset}/${a + vnOffset} ` +
+              `${b + vOffset}/${b + vtOffset}/${b + vnOffset} ` +
+              `${c + vOffset}/${c + vtOffset}/${c + vnOffset}`
+            );
+          }
+        }
+
+        vOffset += pos.count;
+        vtOffset += uvCount;
+        vnOffset += norm.count;
+      });
+
+      return lines.join(`\n`);
+    }
+
+    function buildGLBBinary(root, scaleFactor) {
+      root.updateMatrixWorld(true);
+      const binChunks = [];
+      let totalBinBytes = 0;
+
+      const bufferViews = [];
+      const accessors = [];
+      const meshes = [];
+      const nodes = [];
+      const materials = [];
+      const matMap = new Map();
+
+      function registerMaterial(threeMat) {
+        if (matMap.has(threeMat.uuid)) return matMap.get(threeMat.uuid);
+        const col = threeMat.color ? threeMat.color : new THREE.Color(0xcccccc);
+        const alpha = threeMat.transparent ? threeMat.opacity : 1.0;
+        const gltfMat = {
+          name: threeMat === bodyMaterial ? `BodyPBR` : (threeMat === trimMaterial ? `TrimMetal` : `AccentPBR`),
+          pbrMetallicRoughness: {
+            baseColorFactor: [
+              Number(col.r.toFixed(4)),
+              Number(col.g.toFixed(4)),
+              Number(col.b.toFixed(4)),
+              Number(alpha.toFixed(3))
+            ],
+            metallicFactor: Number((threeMat.metalness ?? 0.1).toFixed(3)),
+            roughnessFactor: Number((threeMat.roughness ?? 0.5).toFixed(3))
+          }
+        };
+        if (alpha < 0.99) gltfMat.alphaMode = `BLEND`;
+        const idx = materials.length;
+        materials.push(gltfMat);
+        matMap.set(threeMat.uuid, idx);
+        return idx;
+      }
+
+      function pushBinData(typedArray) {
+        const byteOffset = totalBinBytes;
+        const u8 = new Uint8Array(typedArray.buffer, typedArray.byteOffset, typedArray.byteLength);
+        binChunks.push(u8);
+        totalBinBytes += u8.byteLength;
+        const pad = (4 - (totalBinBytes % 4)) % 4;
+        if (pad > 0) {
+          binChunks.push(new Uint8Array(pad));
+          totalBinBytes += pad;
+        }
+        return { byteOffset, byteLength: u8.byteLength };
+      }
+
+      const worldMat = new THREE.Matrix4();
+      const normMat = new THREE.Matrix3();
+      const vVec = new THREE.Vector3();
+      const nVec = new THREE.Vector3();
+
+      root.traverse((obj) => {
+        if (!obj.isMesh || !obj.geometry) return;
+        const geo = obj.geometry;
+        const pos = geo.attributes.position;
+        if (!pos) return;
+        if (!geo.attributes.normal) geo.computeVertexNormals();
+        const norm = geo.attributes.normal;
+        const uv = geo.attributes.uv;
+
+        worldMat.copy(obj.matrixWorld);
+        normMat.getNormalMatrix(worldMat);
+
+        const count = pos.count;
+        const posArr = new Float32Array(count * 3);
+        const normArr = new Float32Array(count * 3);
+        const uvArr = new Float32Array(count * 2);
+
+        const min = [Infinity, Infinity, Infinity];
+        const max = [-Infinity, -Infinity, -Infinity];
+
+        for (let i = 0; i < count; i++) {
+          vVec.fromBufferAttribute(pos, i).applyMatrix4(worldMat).multiplyScalar(scaleFactor);
+          posArr[i * 3] = vVec.x;
+          posArr[i * 3 + 1] = vVec.y;
+          posArr[i * 3 + 2] = vVec.z;
+          if (vVec.x < min[0]) min[0] = vVec.x;
+          if (vVec.y < min[1]) min[1] = vVec.y;
+          if (vVec.z < min[2]) min[2] = vVec.z;
+          if (vVec.x > max[0]) max[0] = vVec.x;
+          if (vVec.y > max[1]) max[1] = vVec.y;
+          if (vVec.z > max[2]) max[2] = vVec.z;
+
+          nVec.fromBufferAttribute(norm, i).applyMatrix3(normMat).normalize();
+          normArr[i * 3] = nVec.x;
+          normArr[i * 3 + 1] = nVec.y;
+          normArr[i * 3 + 2] = nVec.z;
+
+          uvArr[i * 2] = uv ? uv.getX(i) : 0;
+          uvArr[i * 2 + 1] = uv ? uv.getY(i) : 0;
+        }
+
+        const idxAttr = geo.index;
+        const idxCount = idxAttr ? idxAttr.count : count;
+        const idxArr = new Uint32Array(idxCount);
+        for (let i = 0; i < idxCount; i++) {
+          idxArr[i] = idxAttr ? idxAttr.getX(i) : i;
+        }
+
+        const posBV = pushBinData(posArr);
+        const posBVIdx = bufferViews.length;
+        bufferViews.push({ buffer: 0, byteOffset: posBV.byteOffset, byteLength: posBV.byteLength, target: 34962 });
+        const posAccIdx = accessors.length;
+        accessors.push({ bufferView: posBVIdx, componentType: 5126, count, type: `VEC3`, min, max });
+
+        const normBV = pushBinData(normArr);
+        const normBVIdx = bufferViews.length;
+        bufferViews.push({ buffer: 0, byteOffset: normBV.byteOffset, byteLength: normBV.byteLength, target: 34962 });
+        const normAccIdx = accessors.length;
+        accessors.push({ bufferView: normBVIdx, componentType: 5126, count, type: `VEC3` });
+
+        const uvBV = pushBinData(uvArr);
+        const uvBVIdx = bufferViews.length;
+        bufferViews.push({ buffer: 0, byteOffset: uvBV.byteOffset, byteLength: uvBV.byteLength, target: 34962 });
+        const uvAccIdx = accessors.length;
+        accessors.push({ bufferView: uvBVIdx, componentType: 5126, count, type: `VEC2` });
+
+        const idxBV = pushBinData(idxArr);
+        const idxBVIdx = bufferViews.length;
+        bufferViews.push({ buffer: 0, byteOffset: idxBV.byteOffset, byteLength: idxBV.byteLength, target: 34963 });
+        const idxAccIdx = accessors.length;
+        accessors.push({ bufferView: idxBVIdx, componentType: 5125, count: idxCount, type: `SCALAR` });
+
+        const matIdx = registerMaterial(obj.material);
+        const meshIdx = meshes.length;
+        meshes.push({
+          name: obj.name || `MeshPart`,
+          primitives: [{
+            attributes: { POSITION: posAccIdx, NORMAL: normAccIdx, TEXCOORD_0: uvAccIdx },
+            indices: idxAccIdx,
+            material: matIdx
+          }]
+        });
+        nodes.push({ name: obj.name || `Node`, mesh: meshIdx });
+      });
+
+      const gltfJson = {
+        asset: { version: `2.0`, generator: `AI-3D-Studio-Workbench` },
+        scene: 0,
+        scenes: [{ nodes: nodes.map((_, i) => i) }],
+        nodes,
+        meshes,
+        materials,
+        bufferViews,
+        accessors,
+        buffers: [{ byteLength: totalBinBytes }]
+      };
+
+      const encoder = new TextEncoder();
+      const rawJsonBytes = encoder.encode(JSON.stringify(gltfJson));
+      const jsonPad = (4 - (rawJsonBytes.byteLength % 4)) % 4;
+      const jsonChunkLen = rawJsonBytes.byteLength + jsonPad;
+      const binChunkLen = totalBinBytes;
+      const totalFileLen = 12 + 8 + jsonChunkLen + 8 + binChunkLen;
+
+      const out = new Uint8Array(totalFileLen);
+      const dv = new DataView(out.buffer);
+      dv.setUint32(0, 0x46546C67, true); // glTF
+      dv.setUint32(4, 2, true);          // version 2
+      dv.setUint32(8, totalFileLen, true);
+
+      // JSON Chunk
+      dv.setUint32(12, jsonChunkLen, true);
+      dv.setUint32(16, 0x4E4F534A, true); // JSON
+      out.set(rawJsonBytes, 20);
+      for (let i = 0; i < jsonPad; i++) out[20 + rawJsonBytes.byteLength + i] = 0x20;
+
+      // BIN Chunk
+      const binHeaderOffset = 20 + jsonChunkLen;
+      dv.setUint32(binHeaderOffset, binChunkLen, true);
+      dv.setUint32(binHeaderOffset + 4, 0x004E4942, true); // BIN\0
+      let writePtr = binHeaderOffset + 8;
+      for (const chunk of binChunks) {
+        out.set(chunk, writePtr);
+        writePtr += chunk.byteLength;
+      }
+
+      return out;
+    }
+
+    function uint8ToBase64(bytes) {
+      let binary = ``;
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binary);
+    }
+
+    function exportModel(format) {
+      if (!modelRoot || modelRoot.children.length === 0) return;
+
+      const nameInput = document.getElementById(`export-filename`);
+      const scaleSelect = document.getElementById(`export-scale`);
+      const rawName = (nameInput ? nameInput.value : appState.exportFilename) || `studio-model`;
+      const safeName = rawName.trim().replace(/[^a-zA-Z0-9_-]/g, `-`) || `studio-model`;
+      const scaleFactor = scaleSelect ? parseFloat(scaleSelect.value) || 1 : 1;
+
+      const feedbackBox = document.getElementById(`export-feedback`);
+      const feedbackText = document.getElementById(`export-feedback-text`);
+
+      if (format === `obj`) {
+        const objContent = buildOBJText(modelRoot, scaleFactor, safeName);
+        const filename = `${safeName}.obj`;
+        const kb = (new Blob([objContent]).size / 1024).toFixed(1);
+        deliverDownload(objContent, `text/plain`, `UTF-8`, filename);
+        if (feedbackText) feedbackText.textContent = `${filename} 내보내기 완료 (${kb} KB · Wavefront OBJ)`;
+        if (feedbackBox) feedbackBox.classList.add(`is-visible`);
+      } else {
+        const glbBytes = buildGLBBinary(modelRoot, scaleFactor);
+        const filename = `${safeName}.glb`;
+        const kb = (glbBytes.byteLength / 1024).toFixed(1);
+        const b64 = uint8ToBase64(glbBytes);
+        deliverDownload(b64, `text/plain`, `base64`, filename, glbBytes);
+        if (feedbackText) feedbackText.textContent = `${filename} 내보내기 완료 (${kb} KB · glTF 2.0 PBR 바이너리)`;
+        if (feedbackBox) feedbackBox.classList.add(`is-visible`);
+      }
+    }
+
+    function deliverDownload(content, contentType, encoding, filename, rawBytes) {
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        try {
+          window.notebookAppApi.triggerFileDownload({ content, contentType, encoding, filename });
+          return;
+        } catch (err) {
+          // Fallback to Blob anchor below if host bridge rejects
+        }
+      }
+      const blob = rawBytes
+        ? new Blob([rawBytes], { type: `model/gltf-binary` })
+        : new Blob([content], { type: `text/plain;charset=utf-8` });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement(`a`);
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // =========================================================================
+    // History Library & State Persistence (notebookAppApi)
+    // =========================================================================
+    function addHistoryEntry(title, modelId) {
+      const entry = {
+        id: `${Date.now()}`,
+        title,
+        modelId,
+        engine: appState.engine,
+        materialPreset: appState.materialPreset,
+        bodyColor: appState.bodyColor,
+        trimFinish: appState.trimFinish,
+        roughness: appState.roughness,
+        metalness: appState.metalness,
+        clearcoat: appState.clearcoat,
+        bump: appState.bump,
+        variantIndex: appState.variantIndex,
+        prompt: appState.prompt,
+        slug: appState.exportFilename
+      };
+      // Keep most recent 6 entries without duplicating identical top item
+      appState.history = [entry, ...appState.history.slice(0, 5)];
+      renderHistoryGrid();
+    }
+
+    function saveCurrentToHistory() {
+      addHistoryEntry(appState.modelTitle, appState.activeModelId);
+      persistState();
+    }
+
+    function loadHistoryItem(idx) {
+      const item = appState.history[idx];
+      if (!item) return;
+      appState.activeModelId = item.modelId;
+      appState.modelTitle = item.title;
+      appState.engine = item.engine;
+      appState.materialPreset = item.materialPreset;
+      appState.bodyColor = item.bodyColor;
+      appState.trimFinish = item.trimFinish;
+      appState.roughness = item.roughness;
+      appState.metalness = item.metalness;
+      appState.clearcoat = item.clearcoat;
+      appState.bump = item.bump;
+      appState.variantIndex = item.variantIndex || 0;
+      appState.prompt = item.prompt || ``;
+      appState.exportFilename = item.slug || `studio-model`;
+
+      applyFullStateToUI();
+      rebuild3DModel(appState.activeModelId, appState.variantIndex, appState.prompt);
+      syncThreeMaterials();
+      persistState();
+    }
+
+    function renderHistoryGrid() {
+      const grid = document.getElementById(`history-grid`);
+      if (!grid) return;
+
+      if (!appState.history || appState.history.length === 0) {
+        grid.innerHTML = `
+          <div class="tile" style="grid-column: 1 / -1; text-align: center;">
+            <p style="margin: 0; font-weight: 600;">아직 생성된 기록이 없습니다</p>
+            <p style="margin: var(--space-xs) 0 0; font-size: var(--label-size); color: var(--on-surface-variant);">
+              위 작업 공간에서 프롬프트나 제품 사진을 선택해 첫 3D 모델을 생성해 보세요.
+            </p>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = appState.history.map((item, idx) => {
+        const matName = (MATERIAL_PRESETS[item.materialPreset] || MATERIAL_PRESETS.polymer).name;
+        const engName = (ENGINE_META[item.engine] || ENGINE_META.tripo).name;
+        return `
+          <button type="button" class="history-card" onclick="loadHistoryItem(${idx})">
+            <div class="history-card-top">
+              <span style="font-size: var(--label-size); font-weight: 600; color: var(--primary);">${engName}</span>
+              <span class="history-swatch-dot" style="background-color: ${escapeHtml(item.bodyColor)};" aria-hidden="true"></span>
+            </div>
+            <div class="history-prompt">${escapeHtml(item.title)}</div>
+            <div class="history-meta">${escapeHtml(matName)} · ${escapeHtml(item.bodyColor.toUpperCase())}</div>
+          </button>`;
+      }).join(``);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, `&amp;`)
+        .replace(/</g, `&lt;`)
+        .replace(/>/g, `&gt;`)
+        .replace(/"/g, `&quot;`);
+    }
+
+    function handleStudioReset(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `다시 클릭해 초기화`;
+        setTimeout(() => {
+          if (btn.dataset.armed === `true`) {
+            btn.dataset.armed = `false`;
+            btn.textContent = `초기화`;
+          }
+        }, 3500);
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.textContent = `초기화`;
+
+      const def = PROMPT_PRESETS.headphones;
+      appState.mode = `text`;
+      appState.engine = `tripo`;
+      appState.prompt = def.prompt;
+      appState.activeModelId = `headphones`;
+      appState.modelTitle = def.title;
+      appState.variantIndex = 0;
+      appState.materialPreset = def.material;
+      appState.bodyColor = def.color;
+      appState.activeSwatch = def.swatch;
+      appState.trimFinish = def.trim;
+      appState.roughness = MATERIAL_PRESETS.polymer.roughness;
+      appState.metalness = MATERIAL_PRESETS.polymer.metalness;
+      appState.clearcoat = MATERIAL_PRESETS.polymer.clearcoat;
+      appState.bump = MATERIAL_PRESETS.polymer.bump;
+      appState.lightingPreset = `studio`;
+      appState.autoRotate = true;
+      appState.exportFilename = def.slug;
+      appState.history = [];
+
+      applyFullStateToUI();
+      rebuild3DModel(`headphones`, 0, def.prompt);
+      applyLightingRig(`studio`);
+      syncThreeMaterials();
+      renderHistoryGrid();
+      setGenStatus(`스튜디오가 기본 설정으로 초기화되었습니다`, 100);
+      persistState();
+    }
+
+    function applyFullStateToUI() {
+      setInputMode(appState.mode);
+      const engineEl = document.getElementById(`engine-select`);
+      if (engineEl) engineEl.value = appState.engine;
+      const hintEl = document.getElementById(`engine-speed-hint`);
+      if (hintEl) hintEl.textContent = (ENGINE_META[appState.engine] || ENGINE_META.tripo).hint;
+
+      const promptEl = document.getElementById(`prompt-input`);
+      if (promptEl) promptEl.value = appState.prompt;
+
+      const exportEl = document.getElementById(`export-filename`);
+      if (exportEl) exportEl.value = appState.exportFilename;
+
+      document.querySelectorAll(`.chip-btn[data-preset]`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, btn.dataset.preset === appState.activeModelId);
+      });
+      document.querySelectorAll(`.variant-strip .chip-btn`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, Number(btn.dataset.variant) === appState.variantIndex);
+      });
+      document.querySelectorAll(`.lighting-strip .chip-btn`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, btn.dataset.light === appState.lightingPreset);
+      });
+      document.querySelectorAll(`.mat-preset-btn`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, btn.dataset.mat === appState.materialPreset);
+      });
+
+      const picker = document.getElementById(`custom-color-picker`);
+      const hexLabel = document.getElementById(`active-color-hex`);
+      if (picker) picker.value = appState.bodyColor;
+      if (hexLabel) hexLabel.textContent = appState.bodyColor.toUpperCase();
+
+      document.querySelectorAll(`.swatch-btn`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, btn.dataset.swatch === appState.activeSwatch);
+      });
+      document.querySelectorAll(`[data-trim]`).forEach((btn) => {
+        btn.classList.toggle(`is-active`, btn.dataset.trim === appState.trimFinish);
+      });
+
+      const rotBtn = document.getElementById(`btn-auto-rotate`);
+      if (rotBtn) {
+        rotBtn.classList.toggle(`is-active`, appState.autoRotate);
+        rotBtn.setAttribute(`aria-pressed`, appState.autoRotate ? `true` : `false`);
+      }
+
+      syncPbrInputsToDom();
+      updateViewportHeader();
+    }
+
+    async function persistState() {
+      if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== `function`) return;
+      try {
+        await window.notebookAppApi.setAppState({
+          mode: appState.mode,
+          engine: appState.engine,
+          prompt: appState.prompt,
+          activeModelId: appState.activeModelId,
+          modelTitle: appState.modelTitle,
+          variantIndex: appState.variantIndex,
+          materialPreset: appState.materialPreset,
+          bodyColor: appState.bodyColor,
+          activeSwatch: appState.activeSwatch,
+          trimFinish: appState.trimFinish,
+          roughness: appState.roughness,
+          metalness: appState.metalness,
+          clearcoat: appState.clearcoat,
+          bump: appState.bump,
+          lightingPreset: appState.lightingPreset,
+          autoRotate: appState.autoRotate,
+          exportFilename: appState.exportFilename,
+          sampleImageId: appState.sampleImageId,
+          history: appState.history
+        });
+      } catch (e) {
+        // Ignore transient host storage errors
+      }
+    }
+
+    async function initStudio() {
+      if (window.lucide && typeof window.lucide.createIcons === `function`) {
+        window.lucide.createIcons();
+      }
+      drawSampleThumbnails();
+
+      // Drag and drop visual cues
+      const dropzone = document.getElementById(`upload-dropzone`);
+      if (dropzone) {
+        dropzone.addEventListener(`dragover`, () => dropzone.classList.add(`is-dragover`));
+        dropzone.addEventListener(`dragleave`, () => dropzone.classList.remove(`is-dragover`));
+        dropzone.addEventListener(`drop`, () => dropzone.classList.remove(`is-dragover`));
+      }
+
+      // Restore persisted state if available
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object`) {
+            Object.assign(appState, saved);
+          }
+        } catch (e) {
+          // Proceed with defaults
+        }
+      }
+
+      applyFullStateToUI();
+      renderHistoryGrid();
+      initThreeViewport();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    if (document.readyState === `loading`) {
+      document.addEventListener(`DOMContentLoaded`, initStudio);
+    } else {
+      initStudio();
+    }
+  </script>
+</body>
+</html>
